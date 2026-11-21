@@ -27,6 +27,10 @@ REQUEST_TIMEOUT = 30
 # real (unavailable) state promptly for a genuinely dead sensor.
 RESTORE_GRACE_PERIOD = timedelta(minutes=10)
 
+# How long a removed source sensor may take to come back (e.g. a Zigbee2MQTT
+# rename re-creates its entities) before the plant lets go of it.
+SOURCE_RETURN_WINDOW = timedelta(seconds=60)
+
 # ATTRs are used by machines
 ATTR_BATTERY = "battery"
 ATTR_BRIGHTNESS = "brightness"
@@ -172,11 +176,9 @@ DATA_UPDATED = "plant_data_updated"
 
 
 UNIT_PPFD = "mol/s⋅m²"
-UNIT_MICRO_PPFD = "µmol/s⋅m²"
 UNIT_TOTAL_LIGHT_INTEGRAL = "mol/m²"
 UNIT_DLI = "mol/d⋅m²"
 UNIT_VPD = "kPa"
-UNIT_MICRO_DLI = "µmol/d⋅m²"
 # Note: For conductivity, use UnitOfConductivity.MICROSIEMENS_PER_CM from homeassistant.const
 # Note: For CO2, use UnitOfRatio.PARTS_PER_MILLION from homeassistant.const
 
