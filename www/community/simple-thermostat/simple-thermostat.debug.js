@@ -1,5 +1,5 @@
 (function() {
-    const env = {"DEBUG":true,"BUILD_TIME":"2026-10-07T18:06:36-02:30"};
+    const env = {"DEBUG":true,"BUILD_TIME":"2026-11-21T09:17:22-03:30"};
     try {
         if (process) {
             process.env = Object.assign({}, process.env);
@@ -11,7 +11,7 @@
 })();
 
 var name = "simple-thermostat";
-var version = "4.5.2";
+var version = "4.6.0";
 
 function __decorate(decorators, target, key, desc) {
     var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
@@ -2422,8 +2422,9 @@ const ACTION_OPTIONS = [
     { value: 'none', label: 'None' },
 ];
 const STEP_LAYOUT_OPTIONS = [
-    { value: 'row', label: 'Row' },
-    { value: 'column', label: 'Column' },
+    { value: 'auto', label: 'Automatic' },
+    { value: 'row', label: 'Horizontal (+/-)' },
+    { value: 'column', label: 'Vertical (up/down)' },
 ];
 const STEP_SIZE_OPTIONS = [
     { value: 'auto', label: 'Auto (from entity)' },
@@ -2495,19 +2496,15 @@ const valueChanged = (before, after) => before !== after;
 function getChangedFormPaths(current, updated) {
     return new Set(Object.keys(updated).filter((path) => valueChanged(current[path], updated[path])));
 }
-function ignoreImplicitDefaultChanges(changedPaths, config) {
-    if (!changedPaths.has('enhanced_visuals'))
-        return;
-    if (!config.layout?.step) {
-        changedPaths.delete('layout.step');
-    }
-}
 function setNested(obj, path, value) {
     const parts = path.split('.');
     let target = obj;
     while (parts.length > 1) {
         const part = parts.shift();
-        if (!Object.prototype.hasOwnProperty.call(target, part))
+        const nested = Object.prototype.hasOwnProperty.call(target, part)
+            ? target[part]
+            : undefined;
+        if (!nested || typeof nested !== 'object' || Array.isArray(nested))
             target[part] = {};
         target = target[part];
     }
@@ -2994,9 +2991,7 @@ class SimpleThermostatEditor extends i$1 {
             'layout.mode.headings': this.config.layout?.mode?.headings === true,
             decimals: this.config.decimals ?? '',
             unit: typeof this.config.unit === 'string' ? this.config.unit : '',
-            'layout.step': this.config.enhanced_visuals === false
-                ? (this.config.layout?.step ?? 'column')
-                : (this.config.layout?.step ?? 'row'),
+            'layout.step': this.config.layout?.step ?? 'auto',
             step_size: this.config.step_size != null ? String(this.config.step_size) : 'auto',
             fallback: this.config.fallback ?? '',
             setpoint_debounce_ms: this.config.setpoint_debounce_ms ?? '',
@@ -3009,7 +3004,7 @@ class SimpleThermostatEditor extends i$1 {
             hide_setpoint: this.config.hide_setpoint === true,
             disable_setpoint_change: this.config.disable_setpoint_change === true,
             disable_setpoint_change_when_off: this.config.disable_setpoint_change_when_off === true,
-            'hide.setpoint_label': this.config.hide?.setpoint_label === true,
+            'hide.setpoint_label': this.config.hide?.setpoint_label !== false,
             hide_setpoint_when_off: this.config.hide_setpoint_when_off === true ||
                 this.config.hide?.setpoint_when_off === true,
             'label.temperature': this.config.label?.temperature ?? '',
@@ -3035,7 +3030,6 @@ class SimpleThermostatEditor extends i$1 {
     _applyFormChange(updated) {
         const currentFormData = this._buildFormData();
         const changedPaths = getChangedFormPaths(currentFormData, updated);
-        ignoreImplicitDefaultChanges(changedPaths, this.config);
         const formData = { ...currentFormData, ...updated };
         const copy = cloneDeep(this.config);
         this._applyDirectFormPaths(copy, formData, changedPaths);
@@ -5775,7 +5769,10 @@ class SimpleThermostatGroup extends i$1 {
         if (!this.cardHelpersPromise) {
             this.cardHelpersPromise =
                 typeof window.loadCardHelpers === 'function'
-                    ? window.loadCardHelpers()
+                    ? Promise.resolve().then(() => window.loadCardHelpers()).catch((error) => {
+                        this.cardHelpersPromise = undefined;
+                        throw error;
+                    })
                     : Promise.reject(new Error('Home Assistant card helpers unavailable'));
         }
         return this.cardHelpersPromise;
@@ -6799,12 +6796,12 @@ function renderTemplate({ template, stateObj, attribute, hass, config = {}, vari
             typeof hass.formatEntityAttributeValue === 'function' &&
             typeof str === 'string' &&
             str in attributes) {
-            return hass.formatEntityAttributeValue(stateObj, str);
+            return escapeHtml(hass.formatEntityAttributeValue(stateObj, str));
         }
         if (!prefix && (domain === 'climate' || domain === 'humidifier')) {
-            return localize(str, `state_attributes.${domain}.${str}`);
+            return escapeHtml(localize(str, `state_attributes.${domain}.${str}`));
         }
-        return localize(str, prefix);
+        return escapeHtml(localize(str, prefix));
     });
     try {
         return squirrelly_minExports.render(template, {
@@ -7026,7 +7023,7 @@ function renderInfoValue(state, details, hass, localize) {
             config,
             variables,
             localize,
-        }), unit || false), hass);
+        }), unit ? escapeHtml(unit) : false), hass);
     }
     const raw = entityState
         ? attribute
@@ -8360,7 +8357,54 @@ class SimpleThermostat extends i$1 {
         this._clearMissingEntityTimer();
         this.updateFromHass(hass);
     }
+    updated() {
+        this._measureAutomaticStepLayout();
+    }
+    _measureAutomaticStepLayout() {
+        const step = this.config?.layout?.step;
+        if ((step && step !== 'auto') || this.config?.enhanced_visuals === false)
+            return;
+        const body = this.renderRoot.querySelector('.body');
+        const targets = body?.querySelector('.setpoints');
+        if (!body?.clientWidth || !targets)
+            return;
+        const readings = body.querySelector('.entities');
+        const wrappers = Array.from(targets.querySelectorAll('.current-wrapper'));
+        const wasColumn = body.classList.contains('step-column');
+        // Measure the horizontal layout synchronously and restore it before paint.
+        if (wasColumn) {
+            body.classList.replace('step-column', 'step-row');
+            wrappers.forEach((wrapper) => wrapper.classList.replace('column', 'row'));
+        }
+        try {
+            const targetBox = targets.getBoundingClientRect();
+            const readingBox = readings?.getBoundingClientRect();
+            const rtl = getComputedStyle(body).direction === 'rtl';
+            const firstTop = wrappers[0]?.getBoundingClientRect().top;
+            const column = (!!readingBox?.width &&
+                (rtl ? targetBox.right > readingBox.left + 1 : targetBox.left < readingBox.right - 1)) ||
+                wrappers.some((wrapper) => {
+                    const box = wrapper.getBoundingClientRect();
+                    const value = wrapper.querySelector('.current--value');
+                    return box.top > firstTop + 1 || box.right > targetBox.right + 1 ||
+                        box.left < targetBox.left - 1 ||
+                        (!!value && value.scrollWidth > value.clientWidth + 1);
+                });
+            if (this._automaticColumn !== column) {
+                this._automaticColumn = column;
+                this.requestUpdate();
+            }
+        }
+        finally {
+            if (wasColumn) {
+                body.classList.replace('step-row', 'step-column');
+                wrappers.forEach((wrapper) => wrapper.classList.replace('row', 'column'));
+            }
+        }
+    }
     disconnectedCallback() {
+        this._layoutObserver?.disconnect();
+        this._layoutObserver = undefined;
         this._clearOptimisticSetpointState();
         if (this._holdTimer) {
             clearTimeout(this._holdTimer);
@@ -8377,6 +8421,10 @@ class SimpleThermostat extends i$1 {
     }
     connectedCallback() {
         super.connectedCallback();
+        if (typeof ResizeObserver !== 'undefined' && !this._layoutObserver) {
+            this._layoutObserver = new ResizeObserver(() => this._measureAutomaticStepLayout());
+            this._layoutObserver.observe(this);
+        }
         if (this.config?.entity && this._hass?.states?.[this.config.entity]) {
             this.updateFromHass(this._hass);
         }
@@ -8543,10 +8591,12 @@ class SimpleThermostat extends i$1 {
         const setpointCount = this.areSetpointsHidden()
             ? 0
             : Object.keys(_values).length;
-        const configuredStepLayout = this.config?.layout?.step;
-        const compactDualEntitySetpoints = !configuredStepLayout && this.showEntities && setpointCount > 1;
+        const requestedStepLayout = this.config?.layout?.step;
+        const configuredStepLayout = requestedStepLayout === 'auto' ? undefined : requestedStepLayout;
+        const dualWithReadings = this.showEntities && setpointCount > 1;
+        const narrowSetpoints = this._automaticColumn ?? dualWithReadings;
         const stepLayout = configuredStepLayout ??
-            (this.config.enhanced_visuals === false || compactDualEntitySetpoints
+            (this.config.enhanced_visuals === false || narrowSetpoints
                 ? 'column'
                 : 'row');
         const row = stepLayout === 'row';
@@ -8694,7 +8744,7 @@ class SimpleThermostat extends i$1 {
     `;
     }
     renderSetpointLabel({ field }) {
-        if (this.config.hide?.setpoint_label === true)
+        if (this.config.hide?.setpoint_label !== false)
             return A;
         const label = this._getSetpointLabel(field);
         return b `<div class="current--label">${label}</div>`;
