@@ -35,7 +35,7 @@ homeassistant:
   allowlist_external_dirs:
     - /config/
     - /config/www/weather_icons/
-    - /config/www/cam_snapshots/
+#    - /config/www/cam_snapshots/
     - /config/video/
     - /config/downloads/
     - /config/downloads/doorbell/
