@@ -12,7 +12,7 @@ keenetic_pack:
         unique_id: e6e4ba30-d1fd-4fe1-98d6-9fb2a86521a9
         icon: mdi:ip-outline
         scan_interval: 300
-        command: "dig -4 +tcp +short  myip.opendns.com @resolver1.opendns.com"
+        command: "dig -4 +tcp +short +timeout=10 myip.opendns.com @resolver1.opendns.com"
 
   # Sensors
   sensor:
@@ -110,11 +110,10 @@ keenetic_pack:
       body_off: '[{"ip":{"hotspot":{"host":{"mac": "78:d6:dc:f1:50:9a","policy": false}}}},{"system": {"configuration": {"save": {}}}}]'
       is_on_template: "{{ 'Policy4' in value_json | selectattr('mac', 'match', '78:d6:dc:f1:50:9a') | join }}"
 
-
-      # Xiaomi 12 Lite
+      # Poxo X8 Pro Max - Kirill
     - platform: rest
-      name: keenetic_vpn_xiaomi_12_lite
-      unique_id: 46c181ce-53e0-4467-82ea-babd92c60849
+      name: keenetic_vpn_poco_x8_kirill
+      unique_id: 9b8e2bc5-7789-4cf8-9401-1673c5cf0e81
       headers:
         Content-Type: application/json
         X-Ndma-Tkn: !secret gw01_token
@@ -122,6 +121,45 @@ keenetic_pack:
       #state_resource: "http://172.16.16.254:81/rci/ip/hotspot/host"
       resource: !secret gw01_url_rci
       state_resource: !secret gw01_url_rci_hotspot_host
-      body_on: '[{"ip":{"hotspot":{"host":{"mac": "48:87:59:d2:30:37","policy": "Policy4"}}}},{"system": {"configuration": {"save": {}}}}]'
-      body_off: '[{"ip":{"hotspot":{"host":{"mac": "48:87:59:d2:30:37","policy": false}}}},{"system": {"configuration": {"save": {}}}}]'
-      is_on_template: "{{ 'Policy4' in value_json | selectattr('mac', 'match', '48:87:59:d2:30:37') | join }}"
+      body_on: '[{"ip":{"hotspot":{"host":{"mac": "3c:7f:6e:ae:19:45","policy": "Policy4"}}}},{"system": {"configuration": {"save": {}}}}]'
+      body_off: '[{"ip":{"hotspot":{"host":{"mac": "3c:7f:6e:ae:19:45","policy": false}}}},{"system": {"configuration": {"save": {}}}}]'
+      is_on_template: "{{ 'Policy4' in value_json | selectattr('mac', 'match', '3c:7f:6e:ae:19:45') | join }}"
+
+  # REST Commands
+  rest_command:
+
+    keenetic_add_domain_to_generic_vpn:
+      url: !secret gw01_url_rci
+      method: POST
+      headers:
+        Content-Type: application/json
+        X-Ndma-Tkn: !secret gw01_token
+      payload: >
+        [
+          {
+            "object-group": {
+              "fqdn": {
+                "name": "domain-list0",
+                "include": {
+                  "address": "{{ domain }}"
+                }
+              }
+            }
+          },
+          {
+            "system": {
+              "configuration": {
+                "save": {}
+              }
+            }
+          }
+        ]
+
+  # Scripts
+  script:
+
+    keenetic_add_domain_to_generic_vpn:
+      sequence:
+        - action: rest_command.keenetic_add_domain_to_generic_vpn
+          data:
+            domain: "{{ states('input_text.site_to_vpn') }}"

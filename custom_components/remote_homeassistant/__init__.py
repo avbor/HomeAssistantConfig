@@ -256,15 +256,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
             CONF_UNSUB_LISTENER: entry.add_update_listener(_update_listener),
         }
 
-        async def setup_components_and_platforms():
-            """Set up platforms and initiate connection."""
-            for domain in entry.options.get(CONF_LOAD_COMPONENTS, []):
-                hass.async_create_task(async_setup_component(hass, domain, {}))
+        for domain in entry.options.get(CONF_LOAD_COMPONENTS, []):
+            hass.async_create_task(async_setup_component(hass, domain, {}))
 
-            await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-            await remote.async_connect()
-
-        hass.async_create_task(setup_components_and_platforms())
+        # Awaited here: since 2026.12, Home Assistant raises when a forward started
+        # during setup ends after it, and the link would then never connect.
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        hass.async_create_task(remote.async_connect())
 
         return True
 
@@ -372,6 +370,12 @@ class RemoteConnection:
         return entity_friendly_name
 
     def _full_picture_url(self, url):
+        # Somehow the icon url can be an array of urls, in that case use the first in the array
+        if isinstance(url, list):
+            url = url[0] if url else None
+        if not isinstance(url, str):
+            return url  # None (#315) or anything else: keep as is
+
         if re.match(r"^https?://", url):
             return url
 
@@ -727,12 +731,19 @@ class RemoteConnection:
             # Add local unique id
             domain, object_id = split_entity_id(entity_id)
             attr['unique_id'] = f"{self._entry.unique_id[:16]}_{entity_id}"
+            raw_friendly_name = attr.get("friendly_name")
+            orig_name = (
+                self._prefixed_entity_friendly_name(raw_friendly_name)
+                if raw_friendly_name
+                else object_id.replace("_", " ").title()
+            )
             entity_registry = er.async_get(self._hass)
             entity_registry.async_get_or_create(
                 domain=domain,
                 platform='remote_homeassistant',
                 unique_id=attr['unique_id'],
                 suggested_object_id=object_id,
+                original_name=orig_name,
             )
 
             # Add local customization data
