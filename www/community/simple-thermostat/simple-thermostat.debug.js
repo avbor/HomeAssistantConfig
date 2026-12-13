@@ -1,5 +1,5 @@
 (function() {
-    const env = {"DEBUG":true,"BUILD_TIME":"2026-11-21T09:17:22-03:30"};
+    const env = {"DEBUG":true,"BUILD_TIME":"2026-12-12T01:47:21-03:30"};
     try {
         if (process) {
             process.env = Object.assign({}, process.env);
@@ -11,7 +11,7 @@
 })();
 
 var name = "simple-thermostat";
-var version = "4.6.0";
+var version = "4.6.1";
 
 function __decorate(decorators, target, key, desc) {
     var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
@@ -2007,6 +2007,34 @@ ha-card.standard-visuals .thermostat-trigger:active {
 `;
 styleInject(css_248z);
 
+const cardEditor = 'ui.panel.lovelace.editor.card.button.data';
+const labelKeys = {
+    'Entity (required)': `${cardEditor}.entity`,
+    Entity: `${cardEditor}.entity`,
+    Name: 'ui.common.name',
+    'Name override': 'ui.common.name',
+    Icon: `${cardEditor}.icon`,
+    Default: 'ui.common.default',
+    Automatic: 'ui.panel.lovelace.editor.section.automatic',
+    'Move up': 'ui.common.move_up',
+    'Move down': 'ui.common.move_down',
+    Remove: 'ui.common.remove',
+    Close: 'ui.common.close',
+    Configure: 'ui.common.edit',
+};
+function localizeEditorLabel(hass, label) {
+    const key = labelKeys[label];
+    if (!key)
+        return label;
+    const language = hass?.selectedLanguage || hass?.language;
+    if (typeof language === 'string' && /^en(?:[-_]|$)/i.test(language))
+        return label;
+    const translated = hass?.localize?.(key);
+    return typeof translated === 'string' && translated && translated !== key
+        ? translated
+        : label;
+}
+
 function fireEvent(node, type, detail, options = {}) {
     options = options || {};
     detail = detail === null || detail === undefined ? {} : detail;
@@ -2774,7 +2802,10 @@ function buildSchema(config, hass) {
                                     selector: {
                                         select: {
                                             mode: 'dropdown',
-                                            options: STEP_LAYOUT_OPTIONS,
+                                            options: STEP_LAYOUT_OPTIONS.map((option) => ({
+                                                ...option,
+                                                label: localizeEditorLabel(hass, option.label),
+                                            })),
                                         },
                                     },
                                 },
@@ -2956,7 +2987,7 @@ class SimpleThermostatEditor extends i$1 {
             this.config = copy;
             fireEvent(this, 'config-changed', { config: copy });
         };
-        this._computeLabel = (schema) => LABELS[String(schema.name)] ?? String(schema.name);
+        this._computeLabel = (schema) => localizeEditorLabel(this.hass, LABELS[String(schema.name)] ?? String(schema.name));
     }
     static get styles() {
         return css_248z;
@@ -3270,22 +3301,22 @@ class SimpleThermostatEditor extends i$1 {
         return b `
       <div class="editor-row-actions">
         <ha-icon-button
-          label="Move up"
-          title="Move up"
+          label=${localizeEditorLabel(this.hass, 'Move up')}
+          title=${localizeEditorLabel(this.hass, 'Move up')}
           .path=${mdiArrowUp}
           .disabled=${index === 0}
           @click=${() => move(-1)}
         ></ha-icon-button>
         <ha-icon-button
-          label="Move down"
-          title="Move down"
+          label=${localizeEditorLabel(this.hass, 'Move down')}
+          title=${localizeEditorLabel(this.hass, 'Move down')}
           .path=${mdiArrowDown}
           .disabled=${index === count - 1}
           @click=${() => move(1)}
         ></ha-icon-button>
         <ha-icon-button
-          label="Remove"
-          title="Remove"
+          label=${localizeEditorLabel(this.hass, 'Remove')}
+          title=${localizeEditorLabel(this.hass, 'Remove')}
           .path=${mdiDeleteOutline}
           @click=${remove}
         ></ha-icon-button>
@@ -3337,19 +3368,19 @@ class SimpleThermostatEditor extends i$1 {
             : entities.map((entity, index) => b `
                   <div class="editor-entity-row">
                     <ha-entity-picker
-                      label="Entity"
+                      label=${localizeEditorLabel(this.hass, 'Entity')}
                       .hass=${this.hass}
                       .value=${entity.entity ?? ''}
                       allow-custom-entity
                       @value-changed=${(ev) => this._updateEntityRow(index, 'entity', ev.detail.value)}
                     ></ha-entity-picker>
                     <ha-textfield
-                      label="Name"
+                      label=${localizeEditorLabel(this.hass, 'Name')}
                       .value=${entity.name ?? ''}
                       @input=${(ev) => this._updateEntityRow(index, 'name', ev.target.value)}
                     ></ha-textfield>
                     <ha-icon-picker
-                      label="Icon"
+                      label=${localizeEditorLabel(this.hass, 'Icon')}
                       .hass=${this.hass}
                       .value=${entity.icon ?? ''}
                       @value-changed=${(ev) => this._updateEntityRow(index, 'icon', ev.detail.value)}
@@ -3362,7 +3393,7 @@ class SimpleThermostatEditor extends i$1 {
                       @selected=${(ev) => this._updateEntityRow(index, 'display', getSelectValue(ev))}
                       @change=${(ev) => this._updateEntityRow(index, 'display', getSelectValue(ev))}
                     >
-                      <mwc-list-item value="">Default</mwc-list-item>
+                      <mwc-list-item value="">${localizeEditorLabel(this.hass, 'Default')}</mwc-list-item>
                       ${ENTITY_DISPLAY_OPTIONS.map((option) => b `
                           <mwc-list-item value=${option.value}>
                             ${option.label}
@@ -3394,19 +3425,19 @@ class SimpleThermostatEditor extends i$1 {
             : footer.map((row, index) => b `
                   <div class="editor-entity-row">
                     <ha-entity-picker
-                      label="Entity"
+                      label=${localizeEditorLabel(this.hass, 'Entity')}
                       .hass=${this.hass}
                       .value=${row.entity ?? ''}
                       allow-custom-entity
                       @value-changed=${(ev) => this._updateFooterRow(index, 'entity', ev.detail.value)}
                     ></ha-entity-picker>
                     <ha-textfield
-                      label="Name override"
+                      label=${localizeEditorLabel(this.hass, 'Name override')}
                       .value=${row.name ?? ''}
                       @input=${(ev) => this._updateFooterRow(index, 'name', ev.target.value)}
                     ></ha-textfield>
                     <ha-icon-picker
-                      label="Icon"
+                      label=${localizeEditorLabel(this.hass, 'Icon')}
                       .hass=${this.hass}
                       .value=${row.icon ?? ''}
                       @value-changed=${(ev) => this._updateFooterRow(index, 'icon', ev.detail.value)}
@@ -3913,7 +3944,7 @@ class SimpleThermostatGroupEditor extends i$1 {
         .value=${target.entity}
         .includeDomains=${SUPPORTED_DOMAINS$1}
         allow-custom-entity
-        label="Entity"
+        label=${localizeEditorLabel(this.hass, 'Entity')}
         @value-changed=${(ev) => this.updateTarget(index, { entity: ev.detail.value })}
       ></ha-entity-picker>
     `;
@@ -3926,7 +3957,7 @@ class SimpleThermostatGroupEditor extends i$1 {
           ${this.renderEntityPicker(target, index)}
           <div class="target-meta">
             <ha-textfield
-              label="Name"
+              label=${localizeEditorLabel(this.hass, 'Name')}
               .value=${target.name ?? ''}
               @input=${(ev) => this.updateTarget(index, {
             name: ev.currentTarget.value,
@@ -3934,7 +3965,7 @@ class SimpleThermostatGroupEditor extends i$1 {
             ></ha-textfield>
             <ha-icon-picker
               .hass=${this.hass}
-              label="Icon"
+              label=${localizeEditorLabel(this.hass, 'Icon')}
               .value=${target.icon ?? ''}
               @value-changed=${(ev) => this.updateTarget(index, { icon: ev.detail.value })}
             ></ha-icon-picker>
@@ -3942,19 +3973,19 @@ class SimpleThermostatGroupEditor extends i$1 {
         </div>
         <div class="target-actions">
           <ha-button size="s" @click=${() => this.toggleTargetEditor(index)}>
-            ${expanded ? 'Close' : 'Configure'}
+            ${localizeEditorLabel(this.hass, expanded ? 'Close' : 'Configure')}
           </ha-button>
           <div class="target-order">
             <ha-icon-button
-              label="Move up"
-              title="Move up"
+              label=${localizeEditorLabel(this.hass, 'Move up')}
+              title=${localizeEditorLabel(this.hass, 'Move up')}
               .path=${mdiArrowUp}
               .disabled=${index === 0}
               @click=${() => this.moveTarget(index, -1)}
             ></ha-icon-button>
             <ha-icon-button
-              label="Move down"
-              title="Move down"
+              label=${localizeEditorLabel(this.hass, 'Move down')}
+              title=${localizeEditorLabel(this.hass, 'Move down')}
               .path=${mdiArrowDown}
               .disabled=${index === this.getTargets().length - 1}
               @click=${() => this.moveTarget(index, 1)}
@@ -3962,8 +3993,8 @@ class SimpleThermostatGroupEditor extends i$1 {
             ${this.getTargets().length > 1
             ? b `
                     <ha-icon-button
-                      label="Remove"
-                      title="Remove"
+                      label=${localizeEditorLabel(this.hass, 'Remove')}
+                      title=${localizeEditorLabel(this.hass, 'Remove')}
                       .path=${mdiDeleteOutline}
                       @click=${() => this.removeTarget(index)}
                     ></ha-icon-button>
@@ -4076,6 +4107,20 @@ const TOGGLE_DOMAINS = [
     'switch',
 ];
 const BUTTON_DOMAINS = ['button', 'input_button', 'script', 'scene'];
+function performEntityAction(hass, action, data) {
+    try {
+        const [domain, service] = action.split('.');
+        const result = typeof hass.performAction === 'function'
+            ? hass.performAction({ action, data })
+            : hass.callService?.(domain, service, data);
+        void Promise.resolve(result).catch((error) => {
+            console.error(`simple-thermostat: ${action} failed`, error);
+        });
+    }
+    catch (error) {
+        console.error(`simple-thermostat: ${action} failed`, error);
+    }
+}
 function callEntityAction(hass, entityId, checked) {
     const state = hass.states?.[entityId];
     if (!isEntityAvailable(state))
@@ -4083,20 +4128,14 @@ function callEntityAction(hass, entityId, checked) {
     const [domain] = entityId.split('.');
     const isToggle = TOGGLE_DOMAINS.includes(domain);
     const service = isToggle
-        ? `turn_${checked ?? (state.state !== 'on') ? 'on' : 'off'}`
+        ? `turn_${(checked ?? state.state !== 'on') ? 'on' : 'off'}`
         : domain === 'button' || domain === 'input_button'
             ? 'press'
             : 'turn_on';
     const actionDomain = isToggle ? 'homeassistant' : domain;
-    if (typeof hass.performAction === 'function') {
-        hass.performAction({
-            action: `${actionDomain}.${service}`,
-            data: { entity_id: entityId },
-        });
-    }
-    else {
-        hass.callService?.(actionDomain, service, { entity_id: entityId });
-    }
+    performEntityAction(hass, `${actionDomain}.${service}`, {
+        entity_id: entityId,
+    });
 }
 function getEntityActionAttribute(entity) {
     if (typeof entity.entity_id !== 'string')
@@ -4460,7 +4499,6 @@ class SimpleThermostatGroup extends i$1 {
         this.cardFading = false;
         this.embeddedCardEntity = '';
         this.embeddedCardConfigSignature = '';
-        this.embeddedCardPendingSignature = '';
         this.fadeInAfterSync = false;
         this.activitySignatures = new Map();
         this.activityRecords = new Map();
@@ -4874,6 +4912,7 @@ class SimpleThermostatGroup extends i$1 {
       }
 
       .group-picker button:hover,
+      .group-picker button:focus-visible,
       .group-picker button.selected {
         background: var(--secondary-background-color);
       }
@@ -4915,6 +4954,10 @@ class SimpleThermostatGroup extends i$1 {
 
       .embedded-card-host.fading {
         opacity: 0;
+      }
+
+      .embedded-card-host.fading,
+      .embedded-card-host[inert] {
         pointer-events: none;
       }
 
@@ -5786,10 +5829,9 @@ class SimpleThermostatGroup extends i$1 {
         return undefined;
     }
     installEmbeddedCard(host, embedded, embeddedConfig, configSignature) {
-        if (!this.config || !this.hass)
-            return;
-        if (!embedded || typeof embedded.setConfig !== 'function') {
-            this.embeddedCardPendingSignature = '';
+        if (!this.config ||
+            !this.hass ||
+            host !== this.renderRoot.querySelector('.embedded-card-host')) {
             return;
         }
         const currentConfig = this.getEmbeddedConfig();
@@ -5797,15 +5839,15 @@ class SimpleThermostatGroup extends i$1 {
             this.getEmbeddedConfigSignature(currentConfig) !== configSignature) {
             return;
         }
+        if (!embedded || typeof embedded.setConfig !== 'function')
+            return;
+        host.replaceChildren(embedded);
+        embedded.setConfig(embeddedConfig);
+        embedded.hass = this.hass;
         this.embeddedCard = embedded;
         this.embeddedCardEntity = String(embeddedConfig.entity ?? '');
         this.embeddedCardConfigSignature = configSignature;
-        this.embeddedCardPendingSignature = '';
-        host.replaceChildren(embedded);
-        if (typeof embedded.setConfig === 'function') {
-            embedded.setConfig(embeddedConfig);
-        }
-        embedded.hass = this.hass;
+        host.removeAttribute('inert');
         this.syncEmbeddedPresentation();
     }
     syncEmbeddedCard() {
@@ -5814,30 +5856,34 @@ class SimpleThermostatGroup extends i$1 {
         const host = this.renderRoot.querySelector('.embedded-card-host');
         const embeddedConfig = this.getEmbeddedConfig();
         if (!host || !embeddedConfig) {
+            host?.setAttribute('inert', '');
             this.embeddedCard = undefined;
             this.embeddedCardEntity = '';
             this.embeddedCardConfigSignature = '';
-            this.embeddedCardPendingSignature = '';
+            this.pendingEmbeddedCard = undefined;
             return;
         }
         const configSignature = this.getEmbeddedConfigSignature(embeddedConfig);
         if (!this.embeddedCard ||
             this.embeddedCardEntity !== embeddedConfig.entity ||
             this.embeddedCardConfigSignature !== configSignature) {
+            // Keep the outgoing card's space, but block pointer and keyboard input
+            // while the card for the selected target is being created.
+            host.setAttribute('inert', '');
             if (typeof window.loadCardHelpers !== 'function') {
+                this.pendingEmbeddedCard = undefined;
                 const fallback = window.customElements.get(name)
                     ? this.createFallbackEmbeddedCardElement(embeddedConfig)
                     : undefined;
-                if (!fallback) {
-                    this.embeddedCardPendingSignature = '';
+                if (!fallback)
                     return;
-                }
                 this.installEmbeddedCard(host, fallback, embeddedConfig, configSignature);
                 return;
             }
-            if (this.embeddedCardPendingSignature === configSignature)
+            if (this.pendingEmbeddedCard?.signature === configSignature)
                 return;
-            this.embeddedCardPendingSignature = configSignature;
+            const request = { signature: configSignature };
+            this.pendingEmbeddedCard = request;
             this.getCardHelpers()
                 .then((helpers) => helpers.createCardElement(embeddedConfig))
                 .catch(() => {
@@ -5846,10 +5892,18 @@ class SimpleThermostatGroup extends i$1 {
                     : undefined;
                 return fallback;
             })
-                .then((embedded) => this.installEmbeddedCard(host, embedded, embeddedConfig, configSignature));
+                .then((embedded) => {
+                // An older request for this same target may finish after a retry.
+                if (this.pendingEmbeddedCard !== request)
+                    return;
+                this.pendingEmbeddedCard = undefined;
+                this.installEmbeddedCard(host, embedded, embeddedConfig, configSignature);
+            });
             return;
         }
+        this.pendingEmbeddedCard = undefined;
         this.embeddedCard.hass = this.hass;
+        host.removeAttribute('inert');
         this.syncEmbeddedPresentation();
     }
     syncEmbeddedPresentation() {
@@ -5949,10 +6003,11 @@ class SimpleThermostatGroup extends i$1 {
     }
     toggleHeaderEntity(ev, entityId) {
         ev.stopPropagation();
-        if (!isEntityAvailable(this.hass?.states?.[entityId]))
+        const hass = this.hass;
+        if (!hass || !isEntityAvailable(hass.states?.[entityId]))
             return;
         const checked = Boolean(ev.target.checked);
-        this.hass?.callService?.('homeassistant', `turn_${checked ? 'on' : 'off'}`, {
+        performEntityAction(hass, `homeassistant.turn_${checked ? 'on' : 'off'}`, {
             entity_id: entityId,
         });
     }
@@ -5999,7 +6054,66 @@ class SimpleThermostatGroup extends i$1 {
     toggleMenu() {
         if (this.getAvailableTargets().length < 2)
             return;
-        this.menuOpen = !this.menuOpen;
+        if (this.menuOpen) {
+            this.closePicker(true);
+        }
+        else {
+            this.openPicker();
+        }
+    }
+    openPicker(edge) {
+        if (this.getAvailableTargets().length < 2)
+            return;
+        this.menuOpen = true;
+        void this.updateComplete.then(() => {
+            if (!this.menuOpen)
+                return;
+            const items = this.getPickerItems();
+            const selected = items.find((button) => button.getAttribute('aria-checked') === 'true');
+            const item = edge === 'last' ? items.at(-1)
+                : edge === 'first' ? items[0]
+                    : selected ?? items[0];
+            item?.focus();
+        });
+    }
+    closePicker(restoreFocus) {
+        this.menuOpen = false;
+        if (restoreFocus) {
+            this.renderRoot.querySelector('.group-menu')?.focus();
+        }
+    }
+    getPickerItems() {
+        return Array.from(this.renderRoot.querySelectorAll('.group-picker [role="menuitemradio"]'));
+    }
+    onPickerKeyDown(ev) {
+        if (ev.altKey || ev.ctrlKey || ev.metaKey)
+            return;
+        if (ev.key === 'Escape') {
+            ev.preventDefault();
+            ev.stopPropagation();
+            this.closePicker(true);
+            return;
+        }
+        const items = this.getPickerItems();
+        const index = items.indexOf(ev.target);
+        if (index < 0)
+            return;
+        const next = ev.key === 'Home' ? 0
+            : ev.key === 'End' ? items.length - 1
+                : ev.key === 'ArrowDown' ? (index + 1) % items.length
+                    : ev.key === 'ArrowUp' ? (index + items.length - 1) % items.length
+                        : null;
+        if (next === null)
+            return;
+        ev.preventDefault();
+        items[next]?.focus();
+    }
+    onPickerFocusOut(ev) {
+        const menu = ev.currentTarget;
+        const next = ev.relatedTarget;
+        const trigger = this.renderRoot.querySelector('.group-menu');
+        if (next !== trigger && !menu.contains(next))
+            this.closePicker(false);
     }
     clearOutsideClickListener() {
         this.removeOutsideClickListener?.();
@@ -6048,7 +6162,14 @@ class SimpleThermostatGroup extends i$1 {
             return A;
         const targets = this.getAvailableTargets();
         return b `
-      <div class="group-picker" role="menu">
+      <div
+        class="group-picker"
+        id="group-picker"
+        role="menu"
+        aria-labelledby="group-menu-button"
+        @keydown=${this.onPickerKeyDown}
+        @focusout=${this.onPickerFocusOut}
+      >
         ${targets.map((target) => {
             const label = this.getTargetLabel(target);
             const icon = this.getTargetIcon(target);
@@ -6057,9 +6178,13 @@ class SimpleThermostatGroup extends i$1 {
             <button
               type="button"
               role="menuitemradio"
+              tabindex="-1"
               aria-checked=${selected ? 'true' : 'false'}
               class=${selected ? 'selected' : ''}
-              @click=${() => this.selectEntity(target.entity)}
+              @click=${() => {
+                this.selectEntity(target.entity);
+                this.closePicker(true);
+            }}
             >
               ${icon
                 ? b `<ha-icon icon=${icon}></ha-icon>`
@@ -6109,8 +6234,8 @@ class SimpleThermostatGroup extends i$1 {
         const targets = this.getAvailableTargets();
         return b `
       <div class="group-selector tabs">
-        <div class="group-tabs" role="tablist">
-          ${targets.map((target) => {
+        <div class="group-tabs" role="tablist" @keydown=${this.onTabKeyDown}>
+          ${targets.map((target, index) => {
             const label = this.getTargetLabel(target);
             const icon = this.getTargetIcon(target);
             const selected = target.entity === this.selectedEntity;
@@ -6128,7 +6253,10 @@ class SimpleThermostatGroup extends i$1 {
                 .join(' ')}
                 type="button"
                 role="tab"
+                id=${`group-tab-${index}`}
+                aria-controls="group-tab-panel"
                 aria-selected=${selected ? 'true' : 'false'}
+                tabindex=${selected ? 0 : -1}
                 title=${label}
                 @click=${() => this.selectEntity(target.entity)}
               >
@@ -6151,6 +6279,31 @@ class SimpleThermostatGroup extends i$1 {
         </div>
       </div>
     `;
+    }
+    onTabKeyDown(ev) {
+        const tabs = Array.from(this.renderRoot.querySelectorAll('.group-tab'));
+        const index = tabs.indexOf(ev.target);
+        if (index < 0 || ev.altKey || ev.ctrlKey || ev.metaKey)
+            return;
+        const rtl = getComputedStyle(tabs[index]).direction === 'rtl';
+        const next = ev.key === 'Home'
+            ? 0
+            : ev.key === 'End'
+                ? tabs.length - 1
+                : ev.key === 'ArrowRight'
+                    ? index + (rtl ? -1 : 1)
+                    : ev.key === 'ArrowLeft'
+                        ? index + (rtl ? 1 : -1)
+                        : null;
+        if (next === null)
+            return;
+        ev.preventDefault();
+        const nextIndex = (next + tabs.length) % tabs.length;
+        const target = this.getAvailableTargets()[nextIndex];
+        if (!target)
+            return;
+        this.selectEntity(target.entity);
+        tabs[nextIndex].focus();
     }
     renderSelector() {
         if (this.config?.selector?.style === 'tabs') {
@@ -6200,12 +6353,26 @@ class SimpleThermostatGroup extends i$1 {
           </button>
           <button
             class="group-menu"
+            id="group-menu-button"
             type="button"
             aria-label=${menuLabel}
             aria-haspopup="menu"
+            aria-controls=${this.menuOpen ? 'group-picker' : A}
             aria-expanded=${this.menuOpen ? 'true' : 'false'}
             ?disabled=${targetCount < 2}
             @click=${() => this.toggleMenu()}
+            @keydown=${(ev) => {
+            if (ev.key === 'Escape' && this.menuOpen) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this.closePicker(true);
+                return;
+            }
+            if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp')
+                return;
+            ev.preventDefault();
+            this.openPicker(ev.key === 'ArrowDown' ? 'first' : 'last');
+        }}
           >
             <ha-icon icon="mdi:dots-vertical"></ha-icon>
           </button>
@@ -6225,6 +6392,7 @@ class SimpleThermostatGroup extends i$1 {
             return b `<ha-card></ha-card>`;
         if (!this.getAvailableTargets().length)
             return A;
+        const tabs = this.config.selector?.style === 'tabs';
         return b `
       <div
         class=${this.getGroupCardClasses()}
@@ -6233,6 +6401,9 @@ class SimpleThermostatGroup extends i$1 {
         ${this.renderSelector()}
         <div
           class=${`embedded-card-host${this.cardFading ? ' fading' : ''}`}
+          id=${tabs ? 'group-tab-panel' : A}
+          role=${tabs ? 'tabpanel' : A}
+          aria-labelledby=${tabs ? `group-tab-${this.getSelectedIndex()}` : A}
         ></div>
       </div>
     `;
@@ -7778,6 +7949,9 @@ function haveSameFields(left, right) {
     return (leftFields.length === rightFields.length &&
         leftFields.every((field, index) => field === rightFields[index]));
 }
+function clampSetpoint(value, min, max) {
+    return Math.min(max ?? Infinity, Math.max(min ?? -Infinity, value));
+}
 function withoutNullSetpoints(values) {
     return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null && typeof value !== 'undefined'));
 }
@@ -8558,15 +8732,6 @@ class SimpleThermostat extends i$1 {
             ${mode.entity}</ha-alert
           >`);
         });
-        if (this.stepSize < 1 && this.config.decimals === 0) {
-            warnings.push(b `
-        <ha-alert alert-type="warning">
-          Decimals is set to 0 and step_size is lower than 1. Decrementing a
-          setpoint will likely not work. Change one of the settings to clear
-          this warning.
-        </ha-alert>
-      `);
-        }
         if (!entity && !this._hass?.states) {
             return b `<ha-card
         class="loading ${config.enhanced_visuals === false ? 'standard-visuals' : ''}"
@@ -8803,9 +8968,11 @@ class SimpleThermostat extends i$1 {
         if (siblingValue === null || typeof siblingValue === 'undefined') {
             return { min: minValue, max: maxValue };
         }
-        const sibling = Number(siblingValue);
-        if (!Number.isFinite(sibling))
+        const numericSibling = Number(siblingValue);
+        if (!Number.isFinite(numericSibling))
             return { min: minValue, max: maxValue };
+        // An OFF sentinel outside the device range must not pin the other target.
+        const sibling = clampSetpoint(numericSibling, minValue, maxValue);
         return relation.caps === 'max'
             ? {
                 min: minValue,
@@ -8817,9 +8984,12 @@ class SimpleThermostat extends i$1 {
             };
     }
     _stepSetpoint(field, direction, minValue, maxValue) {
-        if (!isEntityAvailable(this._hass?.states?.[this.config.entity]))
+        if (this.closest('[inert]') ||
+            !isEntityAvailable(this._hass?.states?.[this.config.entity]))
             return false;
         const { min, max } = this._setpointBounds(field, minValue, maxValue);
+        if (min !== null && max !== null && min > max)
+            return false;
         const rawValue = this._values[field];
         if (rawValue === null || rawValue === undefined) {
             if (direction > 0 && min !== null) {
@@ -8835,11 +9005,7 @@ class SimpleThermostat extends i$1 {
         if (direction < 0 && min !== null && value <= min)
             return false;
         const requestedValue = value + direction * this.stepSize;
-        const boundedValue = direction > 0 && max !== null
-            ? Math.min(requestedValue, max)
-            : direction < 0 && min !== null
-                ? Math.max(requestedValue, min)
-                : requestedValue;
+        const boundedValue = clampSetpoint(requestedValue, min, max);
         this.setTemperature(0, field, boundedValue);
         return true;
     }
@@ -8919,7 +9085,8 @@ class SimpleThermostat extends i$1 {
     `;
     }
     setTemperature(change, field, baseValue) {
-        if (!isEntityAvailable(this._hass?.states?.[this.config.entity]))
+        const entity = this._hass?.states?.[this.config.entity];
+        if (!isEntityAvailable(entity))
             return;
         this._updatingValues = true;
         if (this._updatingValuesTimeout) {
@@ -8938,12 +9105,19 @@ class SimpleThermostat extends i$1 {
         const newValue = Number(previousValue) + change;
         if (!Number.isFinite(newValue))
             return;
-        const decimals = normalizeDecimals(this.config.decimals);
-        this._values = {
+        const values = {
             ...this._values,
-            [field]: +formatNumber(newValue, { decimals }),
+            // Trim floating-point arithmetic noise, not the user's setpoint precision.
+            [field]: Number(newValue.toPrecision(15)),
         };
-        this._scheduleSetpointValues(this._values);
+        const siblingField = SETPOINT_SIBLING[field]?.field;
+        const sibling = siblingField ? values[siblingField] : undefined;
+        if (siblingField && typeof sibling === 'number' && Number.isFinite(sibling)) {
+            const { min, max } = getAdapter(this.config.entity).getRange(entity.attributes);
+            values[siblingField] = clampSetpoint(sibling, min, max);
+        }
+        this._values = values;
+        this._scheduleSetpointValues(values);
     }
     _dispatchSetpointTap() {
         if (this.config?.tap_action) {
@@ -8989,13 +9163,7 @@ class SimpleThermostat extends i$1 {
         const footerRows = this.footer?.some(({ hide_when_off }) => !(hide_when_off === true && this.entity?.state === HVAC_MODES.OFF))
             ? 1
             : 0;
-        const warningRows = this.stepSize < 1 && this.config.decimals === 0 ? 1 : 0;
-        return Math.max(1, headerRows +
-            entityRows +
-            setpointRows +
-            modeRows +
-            footerRows +
-            warningRows);
+        return Math.max(1, headerRows + entityRows + setpointRows + modeRows + footerRows);
     }
     getUnit() {
         if (['boolean', 'string'].includes(typeof this.config.unit)) {

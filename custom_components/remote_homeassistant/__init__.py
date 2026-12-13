@@ -10,11 +10,14 @@ from typing import Optional
 import copy
 import fnmatch
 import inspect
+import ipaddress
 import logging
 import re
+from collections import Counter, deque
 from contextlib import suppress
 
 import aiohttp
+import yarl
 from aiohttp import ClientWebSocketResponse
 import homeassistant.components.websocket_api.auth as api
 import homeassistant.helpers.config_validation as cv
@@ -33,7 +36,8 @@ from homeassistant.const import (CONF_ABOVE, CONF_ACCESS_TOKEN, CONF_BELOW,
                                  EVENT_HOMEASSISTANT_STOP, EVENT_STATE_CHANGED,
                                  SERVICE_RELOAD)
 from homeassistant.core import (Context, EventOrigin, HomeAssistant, callback,
-                                split_entity_id)
+                                split_entity_id, valid_domain, valid_entity_id)
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -41,21 +45,22 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.reload import async_integration_yaml_config
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.util import dt as dt_util
 from homeassistant.setup import async_setup_component
 
 from custom_components.remote_homeassistant.views import DiscoveryInfoView
 
 from .const import (CONF_EXCLUDE_DOMAINS, CONF_EXCLUDE_ENTITIES,
                     CONF_INCLUDE_DOMAINS, CONF_INCLUDE_ENTITIES,
-                    CONF_LOAD_COMPONENTS, CONF_OPTIONS, CONF_REMOTE_CONNECTION,
-                    CONF_SERVICE_PREFIX, CONF_SERVICES, CONF_UNSUB_LISTENER,
-                    DOMAIN, REMOTE_ID, DEFAULT_MAX_MSG_SIZE)
+                    CONF_LOAD_COMPONENTS, CONF_OPTIONS,
+                    CONF_SERVICE_PREFIX, CONF_SERVICES,
+                    DOMAIN, REMOTE_ID, DEFAULT_MAX_MSG_SIZE, SERVICE_CALL_LIMIT)
 from .proxy_services import ProxyServices
 from .rest_api import UnsupportedVersion, async_get_discovery_info
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = ["sensor"]
+PLATFORMS = ["sensor", "camera"]
 
 CONF_INSTANCES = "instances"
 CONF_SECURE = "secure"
@@ -142,6 +147,64 @@ HEARTBEAT_TIMEOUT = 5
 
 INTERNALLY_USED_EVENTS = [EVENT_STATE_CHANGED]
 
+_IP_CANDIDATE = re.compile(r"(?<![^\W_])[0-9A-Fa-f:.]{3,}(?![^\W_])")  # not inside a word ("routines::certificate"), but after "_": host_10.0.0.1
+_URL_HOST = re.compile(r"(?<=://)[\w.-]+")  # aiohttp follows redirects: the URL in an error can be another name
+_IP_IN_ID = re.compile(r"(?<![A-Za-z0-9])\d{1,3}(?:_\d{1,3}){3}(?![A-Za-z0-9])")  # binary_sensor.192_168_1_10
+
+
+def describe_error(err, host, _seen=frozenset()):
+    """An error as text for logs and diagnostics, without the remote's address.
+
+    Users paste these lines in public issues. Called from error handlers of the
+    connection loop: it must never raise.
+    """
+    if isinstance(err, BaseException):
+        try:
+            message = str(err)
+        except Exception:  # pylint: disable=broad-except
+            message = ""  # some aiohttp errors cannot print themselves
+        text = f"{type(err).__name__}: {message}" if message else type(err).__name__
+        seen = _seen | {id(err)}  # a cause chain can loop
+        cause = err.__cause__
+        if cause is not None and id(cause) not in seen and (cause := describe_error(cause, None, seen)) not in text:
+            text += f" ({cause})"  # CannotConnect alone says neither DNS, refusal nor timeout
+    else:
+        text = str(err)
+    if host:
+        names = {host}
+        with suppress(UnicodeError):
+            names.add(host.encode("idna").decode())
+        with suppress(UnicodeError, ValueError):
+            names.add(yarl.URL.build(scheme="http", host=host).raw_host)  # the spelling aiohttp writes
+        for name in names:
+            if "." in name:  # with its subdomains: login.ha.example.org
+                pattern = rf"(?<![\w.-])(?:[\w-]+\.)*{re.escape(name)}(?![\w-])"
+            elif re.search(r"[-\d]", name):  # nas-dupont, ha2: no word of a sentence
+                pattern = rf"(?<![\w.-]){re.escape(name)}(?![\w-])"
+            else:  # a plain name is also a word ("Server disconnected"): only where a host stands
+                bare = re.escape(name)
+                pattern = rf"(?<![\w.-]){bare}(?=:\d)|(?<=://){bare}(?![\w-])|(?<=['\"]){bare}(?=['\"])"
+            text = re.sub(pattern, "<host>", text, flags=re.IGNORECASE)
+    text = _URL_HOST.sub("<host>", text)
+
+    def _hide(match):
+        candidate = match.group()
+        for value in (candidate, candidate.rstrip("."), candidate.rsplit(":", 1)[0]):
+            if _is_ip(value):
+                return "<ip>" + candidate[len(value):]
+        return candidate
+
+    text = _IP_IN_ID.sub(lambda m: "<ip>" if _is_ip(m.group().replace("_", ".")) else m.group(), text)
+    return _IP_CANDIDATE.sub(_hide, text)
+
+
+def _is_ip(value):
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True
+
 
 def async_yaml_to_config_entry(instance_conf):
     """Convert YAML config into data and options used by a config entry."""
@@ -177,7 +240,7 @@ def async_yaml_to_config_entry(instance_conf):
     return conf, options
 
 
-async def _async_update_config_entry_if_from_yaml(hass, entries_by_id, conf):
+async def _async_update_config_entry_if_from_yaml(hass, entries_by_id, conf, position):
     """Update a config entry with the latest yaml."""
     try:
         info = await async_get_discovery_info(
@@ -188,8 +251,8 @@ async def _async_update_config_entry_if_from_yaml(hass, entries_by_id, conf):
             conf[CONF_ACCESS_TOKEN],
             conf[CONF_VERIFY_SSL],
         )
-    except Exception:
-        _LOGGER.exception(f"reload of {conf[CONF_HOST]} failed")
+    except Exception as err:  # pylint: disable=broad-except
+        _LOGGER.error("YAML reload of remote instance #%s failed: %s", position, describe_error(err, conf[CONF_HOST]))
     else:
         entry = entries_by_id.get(info["uuid"])
         if entry:
@@ -203,7 +266,6 @@ async def setup_remote_instance(hass: HomeAssistant.core.HomeAssistant):
 
 async def async_setup(hass: HomeAssistant.core.HomeAssistant, config: ConfigType):
     """Set up the remote_homeassistant component."""
-    hass.data.setdefault(DOMAIN, {})
 
     async def _handle_reload(service):
         """Handle reload service call."""
@@ -217,8 +279,8 @@ async def async_setup(hass: HomeAssistant.core.HomeAssistant, config: ConfigType
 
         instances = config[DOMAIN][CONF_INSTANCES]
         update_tasks = [
-            _async_update_config_entry_if_from_yaml(hass, entries_by_id, instance)
-            for instance in instances
+            _async_update_config_entry_if_from_yaml(hass, entries_by_id, instance, position)
+            for position, instance in enumerate(instances, 1)
         ]
 
         await asyncio.gather(*update_tasks)
@@ -232,10 +294,10 @@ async def async_setup(hass: HomeAssistant.core.HomeAssistant, config: ConfigType
     )
 
     instances = config.get(DOMAIN, {}).get(CONF_INSTANCES, [])
-    for instance in instances:
+    for position, instance in enumerate(instances, 1):  # logs name an instance by its position, not its address
         hass.async_create_task(
             hass.config_entries.flow.async_init(
-                DOMAIN, context={"source": SOURCE_IMPORT}, data=instance
+                DOMAIN, context={"source": SOURCE_IMPORT, "yaml_position": position}, data=instance
             )
         )
 
@@ -250,18 +312,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
         return True
     else:
         remote = RemoteConnection(hass, entry)
-
-        hass.data[DOMAIN][entry.entry_id] = {
-            CONF_REMOTE_CONNECTION: remote,
-            CONF_UNSUB_LISTENER: entry.add_update_listener(_update_listener),
-        }
+        entry.runtime_data = remote
+        entry.async_on_unload(entry.add_update_listener(_update_listener))
 
         for domain in entry.options.get(CONF_LOAD_COMPONENTS, []):
+            if not valid_domain(domain):  # free text in the options form
+                _LOGGER.warning("%s: ignoring the component %r, expected a domain", remote.log_name, domain)
+                continue
             hass.async_create_task(async_setup_component(hass, domain, {}))
 
         # Awaited here: since 2026.12, Home Assistant raises when a forward started
         # during setup ends after it, and the link would then never connect.
-        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
+        reason = ""
+        try:
+            await hass.config_entries.async_forward_entry_setups(entry, ["camera"])
+        except ImportError as err:
+            reason = f": {err}"  # Home Assistant's camera needs numpy and turbojpeg, which a core-only install can lack
+        if remote.add_cameras is None:  # also when the component set-up fails: Home Assistant only logs it
+            _LOGGER.warning("%s: remote cameras stay plain states, the camera component cannot load%s",
+                            remote.log_name, reason)
         hass.async_create_task(remote.async_connect())
 
         return True
@@ -269,21 +339,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry):
     """Unload a config entry."""
-    unload_ok = all(
-        await asyncio.gather(
-            *[
-                hass.config_entries.async_forward_entry_unload(entry, platform)
-                for platform in PLATFORMS
-            ]
-        )
-    )
-
-    if unload_ok:
-        data = hass.data[DOMAIN].pop(entry.entry_id)
-        await data[CONF_REMOTE_CONNECTION].async_stop()
-        data[CONF_UNSUB_LISTENER]()
-
-    return unload_ok
+    if entry.unique_id == REMOTE_ID:
+        return True  # a remote node only serves the discovery view: nothing to stop
+    remote = entry.runtime_data
+    remote._is_stopping = True  # no state reaches platforms being unloaded
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        remote._is_stopping = False  # still loaded: its link keeps working
+        return False
+    await remote.async_stop()
+    return True
 
 
 @callback
@@ -346,7 +410,19 @@ class RemoteConnection:
         self._all_entity_names = set()
         self._handlers = {}
         self._remove_listener = None
+        self._remove_stop_listener = None
         self.proxy_services = ProxyServices(hass, config_entry, self)
+        self.cameras = {}  # remote entity_id -> RemoteCamera
+        self.add_cameras = None  # set by the camera platform; None: cameras stay plain states
+
+        # Logs name the remote by this, not by its title (its location name) or address.
+        self.log_name = f"remote {config_entry.entry_id[-6:]}"
+        # Read by the diagnostics: the last link events, with their reason.
+        self.state = None
+        self.remote_info = None
+        self.remote_info_time = None
+        self.history = deque(maxlen=20)
+        self.event_counts = Counter()
 
         self.set_connection_state(STATE_CONNECTING)
 
@@ -378,6 +454,9 @@ class RemoteConnection:
 
         if re.match(r"^https?://", url):
             return url
+        # The remote's brand icons need its own short-lived token (403): the main instance serves the same ones (#425)
+        if url.startswith("/api/brands/"):
+            return url
 
         baseURL = "%s://%s:%s" % (
             "https" if self._secure else "http",
@@ -390,10 +469,91 @@ class RemoteConnection:
         url = baseURL + url
         return url
  
+    async def async_fetch(self, path, params=None):
+        """GET path from the remote instance with the link's token: (body, content type), (None, None) if it fails."""
+        session = async_get_clientsession(self._hass, self._verify_ssl)
+        try:
+            async with asyncio.timeout(10):
+                response = await session.get(
+                    self._full_picture_url(path),
+                    params=params,
+                    headers={"Authorization": f"Bearer {self._access_token}"},
+                )
+                response.raise_for_status()
+                return await response.read(), response.content_type
+        except (aiohttp.ClientError, TimeoutError) as err:
+            _LOGGER.debug("could not fetch %s from %s: %s", path, self.log_name, self._describe(err))
+            return None, None
+
+    async def async_call_service(self, domain, service, entity_id):
+        """Call a service on the remote instance for one of its entities; raise its refusal."""
+        answer = self._hass.loop.create_future()
+        if not await self.call(lambda message: answer.done() or answer.set_result(message), "call_service",
+                               domain=domain, service=service, service_data={"entity_id": entity_id}):
+            raise HomeAssistantError("the remote is not connected")
+        try:
+            message = await asyncio.wait_for(answer, SERVICE_CALL_LIMIT)
+        except TimeoutError as err:
+            raise HomeAssistantError("the remote did not answer") from err
+        if not message.get("success", True):
+            raise HomeAssistantError((message.get("error") or {}).get("message") or "refused by the remote")
+
+    @callback
+    def _update_camera(self, remote_entity_id, entity_id, unique_id, state, attr):
+        """Relay a remote camera as a local camera entity."""
+        camera = self.cameras.get(remote_entity_id)
+        if camera is None:
+            from .camera import RemoteCamera  # loaded: the platform is set up before the link
+
+            self._keep_camera_id(entity_id, unique_id)
+            camera = self.cameras[remote_entity_id] = RemoteCamera(self, remote_entity_id, unique_id)
+            camera.async_update_from_remote(state, attr)
+            self.add_cameras([camera])
+            return
+        camera.async_update_from_remote(state, attr)
+
+    @callback
+    def _keep_camera_id(self, entity_id, unique_id):
+        """Keep the id 4.6 wrote the camera state to, even when its registry entry says `_2`."""
+        registry = er.async_get(self._hass)
+        registered_id = registry.async_get_entity_id("camera", DOMAIN, unique_id)
+        if registered_id in (None, entity_id) or registry.async_get(registered_id).config_entry_id is not None:
+            return  # new, already right, or set up by 4.7 (where the user may have renamed it)
+        try:
+            registry.async_update_entity(registered_id, new_entity_id=entity_id)
+            return
+        except ValueError:
+            pass
+        holder = registry.async_get(entity_id)
+        state = self._hass.states.get(entity_id)
+        if (holder is not None and holder.platform == DOMAIN and holder.config_entry_id is None
+                and (state is None or state.attributes.get("restored"))):
+            # Left by an older registration of this remote (reinstalled since: new instance ID); 4.6 wrote here.
+            registry.async_remove(entity_id)
+            with suppress(ValueError):
+                registry.async_update_entity(registered_id, new_entity_id=entity_id)
+                return
+        _LOGGER.warning(
+            "%s: camera shown as %s, because %s belongs to another entity",
+            self.log_name, self._describe(registered_id), self._describe(entity_id),
+        )
+
     def set_connection_state(self, state):
         """Change current connection state."""
+        self.state = state
         signal = f"remote_homeassistant_{self._entry.unique_id}"
         async_dispatcher_send(self._hass, signal, state)
+
+    def _describe(self, err):
+        return describe_error(err, self._entry.data[CONF_HOST])
+
+    def _note(self, event, detail=None):
+        """Remember a link event for the diagnostics."""
+        item = {"time": dt_util.utcnow().isoformat(timespec="seconds"), "event": event}
+        if detail is not None:
+            item["detail"] = self._describe(detail)
+        self.history.append(item)
+        self.event_counts[event] += 1
 
     @callback
     def _get_url(self):
@@ -409,12 +569,13 @@ class RemoteConnection:
 
         async def _async_stop_handler(event):
             """Stop when Home Assistant is shutting down."""
+            self._remove_stop_listener = None  # fired: the bus already dropped it
             await self.async_stop()
 
         async def _async_instance_get_info():
             """Fetch discovery info from remote instance."""
             try:
-                return await async_get_discovery_info(
+                info = await async_get_discovery_info(
                     self._hass,
                     self._entry.data[CONF_HOST],
                     self._entry.data[CONF_PORT],
@@ -422,12 +583,22 @@ class RemoteConnection:
                     self._access_token,
                     self._verify_ssl,
                 )
-            except OSError:
-                _LOGGER.exception("failed to connect")
-            except UnsupportedVersion:
+            except UnsupportedVersion as err:
                 _LOGGER.error("Unsupported version, at least 0.111 is required.")
-            except Exception:
-                _LOGGER.exception("failed to fetch instance info")
+                self._note("discovery_failed", err)
+            except OSError as err:
+                _LOGGER.error("failed to connect to %s: %s", self.log_name, self._describe(err))
+                self._note("discovery_failed", err)
+            except (aiohttp.ClientError, HomeAssistantError) as err:
+                _LOGGER.error("failed to fetch instance info from %s: %s", self.log_name, self._describe(err))
+                self._note("discovery_failed", err)
+            except Exception as err:  # pylint: disable=broad-except
+                _LOGGER.exception("failed to fetch instance info from %s", self.log_name)
+                self._note("discovery_failed", err)
+            else:
+                self.remote_info = info
+                self.remote_info_time = dt_util.utcnow().isoformat(timespec="seconds")
+                return info
             return None
 
         @callback
@@ -437,10 +608,10 @@ class RemoteConnection:
                 return False
             if info and info["uuid"] != self._entry.unique_id:
                 _LOGGER.error(
-                    "instance id not matching: %s != %s",
-                    info["uuid"],
-                    self._entry.unique_id,
+                    "instance id not matching: another Home Assistant answers for %s",
+                    self.log_name,
                 )
+                self._note("wrong_instance")
                 return False
             return True
 
@@ -449,7 +620,7 @@ class RemoteConnection:
         session = async_get_clientsession(self._hass, self._verify_ssl)
         self.set_connection_state(STATE_CONNECTING)
 
-        while True:
+        while not self._is_stopping:
             info = await _async_instance_get_info()
 
             # Verify we are talking to correct instance
@@ -459,23 +630,30 @@ class RemoteConnection:
                 continue
 
             try:
-                _LOGGER.info("Connecting to %s", url)
+                _LOGGER.info("Connecting to %s", self.log_name)
                 self._connection = await session.ws_connect(url, max_msg_size = self._max_msg_size)
-            except aiohttp.client_exceptions.ClientError:
-                _LOGGER.error("Could not connect to %s, retry in 10 seconds...", url)
+            except aiohttp.client_exceptions.ClientError as err:
+                _LOGGER.error("Could not connect to %s, retry in 10 seconds: %s", self.log_name, self._describe(err))
+                self._note("connect_failed", err)
                 self.set_connection_state(STATE_RECONNECTING)
                 await asyncio.sleep(10)
             else:
-                _LOGGER.info("Connected to home-assistant websocket at %s", url)
+                _LOGGER.info("Connected to home-assistant websocket at %s", self.log_name)
                 break
 
-        self._hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _async_stop_handler)
+        if self._is_stopping:  # unloaded while retrying: the entry's next connection takes over
+            if self._connection is not None:
+                await self._connection.close()
+            return
+
+        if self._remove_stop_listener is not None:  # a reconnection: one listener per link, not one per connection
+            self._remove_stop_listener()
+        self._remove_stop_listener = self._hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _async_stop_handler)
 
         device_registry = dr.async_get(self._hass)
         device_registry.async_get_or_create(
             config_entry_id=self._entry.entry_id,
-            identifiers={(DOMAIN, f"remote_{self._entry.unique_id}")},
-            name=info.get("location_name"),
+            identifiers={(DOMAIN, f"remote_{self._entry.unique_id}")},  # named by the sensor, after the entry title
             manufacturer="Home Assistant",
             model=info.get("installation_type"),
             sw_version=info.get("ha_version"),
@@ -502,6 +680,7 @@ class RemoteConnection:
                 await asyncio.wait_for(event.wait(), HEARTBEAT_TIMEOUT)
             except asyncio.TimeoutError:
                 _LOGGER.warning("heartbeat failed")
+                self._note("heartbeat_timeout")
 
                 # Schedule closing on event loop to avoid deadlock
                 asyncio.ensure_future(self._connection.close())
@@ -510,6 +689,9 @@ class RemoteConnection:
     async def async_stop(self):
         """Close connection."""
         self._is_stopping = True
+        if self._remove_stop_listener is not None:
+            self._remove_stop_listener()
+            self._remove_stop_listener = None
         if self._connection is not None:
             await self._connection.close()
         await self.proxy_services.unload()
@@ -519,10 +701,11 @@ class RemoteConnection:
         self.__id += 1
         return _id
 
-    async def call(self, handler, message_type, **extra_args) -> None:
+    async def call(self, handler, message_type, **extra_args) -> bool:
+        """Send a message to the remote; False when nothing was sent (no link, or it just dropped)."""
         if self._connection is None:
             _LOGGER.error("No remote websocket connection")
-            return
+            return False
 
         _id = self._next_id()
         self._handlers[_id] = handler
@@ -531,13 +714,18 @@ class RemoteConnection:
                 {"id": _id, "type": message_type, **extra_args}
             )
         except aiohttp.client_exceptions.ClientError as err:
-            _LOGGER.error("remote websocket connection closed: %s", err)
-            await self._disconnected()
+            _LOGGER.error("remote websocket connection closed: %s", self._describe(err))
+            await self._disconnected(err)
+            return False
+        return True
 
-    async def _disconnected(self):
-        # Remove all published entries
+    async def _disconnected(self, reason=None):
+        self._note("disconnected", reason)
+        # Remove all published entries; cameras are entities, they show unavailable instead.
         for entity in self._entities:
             self._hass.states.async_remove(entity)
+        for camera in self.cameras.values():
+            camera.async_set_unavailable()
         if self._heartbeat_task is not None:
             self._heartbeat_task.cancel()
             try:
@@ -547,7 +735,8 @@ class RemoteConnection:
         if self._remove_listener is not None:
             self._remove_listener()
 
-        self.set_connection_state(STATE_DISCONNECTED)
+        if not self._is_stopping:  # a reload or an options save is not a drop: automations watch this state
+            self.set_connection_state(STATE_DISCONNECTED)
         self._heartbeat_task = None
         self._remove_listener = None
         self._entities = set()
@@ -556,14 +745,17 @@ class RemoteConnection:
             asyncio.ensure_future(self.async_connect())
 
     async def _recv(self):
+        reason = "closed"
         while self._connection is not None and not self._connection.closed:
             try:
                 data = await self._connection.receive()
             except aiohttp.client_exceptions.ClientError as err:
-                _LOGGER.error("remote websocket connection closed: %s", err)
+                _LOGGER.error("remote websocket connection closed: %s", self._describe(err))
+                reason = err
                 break
 
             if not data:
+                reason = "no data"
                 break
 
             if data.type in (
@@ -572,26 +764,41 @@ class RemoteConnection:
                 aiohttp.WSMsgType.CLOSING,
             ):
                 _LOGGER.debug("websocket connection is closing")
+                reason = f"{data.type.name.lower()}, code {self._connection.close_code}"
                 break
 
             if data.type == aiohttp.WSMsgType.ERROR:
                 _LOGGER.error("websocket connection had an error")
-                if data.data.code == aiohttp.WSCloseCode.MESSAGE_TOO_BIG:
+                reason = data.data
+                if getattr(data.data, "code", None) == aiohttp.WSCloseCode.MESSAGE_TOO_BIG:
                     _LOGGER.error(f"please consider increasing message size with `{CONF_MAX_MSG_SIZE}`")
                 break
 
             try:
                 message = data.json()
             except TypeError as err:
-                _LOGGER.error("could not decode data (%s) as json: %s", data, err)
+                _LOGGER.error("could not decode a %s message as json: %s", data.type.name, err)
+                reason = err
                 break
 
             if message is None:
+                reason = "empty message"
                 break
 
-            _LOGGER.debug("received: %s", message)
+            if _LOGGER.isEnabledFor(logging.DEBUG):  # can be turned on while connected
+                # Type and entity only: states hold locations, codes and other private data.
+                event = message.get("event") or {}
+                _LOGGER.debug(
+                    "received %s %s %s",
+                    message.get("type"),
+                    event.get("event_type", ""),
+                    describe_error((event.get("data") or {}).get("entity_id", ""), None),
+                )
+                if message.get("success") is False:  # a refused call: the only trace of a forwarded one
+                    _LOGGER.debug("refused: %s", describe_error((message.get("error") or {}).get("message", ""), None))
 
             if message["type"] == api.TYPE_AUTH_OK:
+                self._note("connected")
                 self.set_connection_state(STATE_CONNECTED)
                 await self._init()
 
@@ -600,16 +807,19 @@ class RemoteConnection:
                     json_data = {"type": api.TYPE_AUTH, "access_token": self._access_token}
                 else:
                     _LOGGER.error("Access token required, but not provided")
+                    self._note("auth_required")
                     self.set_connection_state(STATE_AUTH_REQUIRED)
                     return
                 try:
                     await self._connection.send_json(json_data)
                 except Exception as err:
-                    _LOGGER.error("could not send data to remote connection: %s", err)
+                    _LOGGER.error("could not send data to remote connection: %s", self._describe(err))
+                    reason = err
                     break
 
             elif message["type"] == api.TYPE_AUTH_INVALID:
                 _LOGGER.error("Auth invalid, check your access token")
+                self._note("auth_invalid")
                 self.set_connection_state(STATE_AUTH_INVALID)
                 await self._connection.close()
                 return
@@ -622,7 +832,7 @@ class RemoteConnection:
                     else:
                         handler(message)
 
-        await self._disconnected()
+        await self._disconnected(reason)
 
     async def _init(self):
         async def forward_event(event):
@@ -671,7 +881,14 @@ class RemoteConnection:
             _id = self._next_id()
             data = {"id": _id, "type": event.event_type, **event_data}
 
-            _LOGGER.debug("forward event: %s", data)
+            # Not the service data: it can hold alarm codes or messages.
+            if _LOGGER.isEnabledFor(logging.DEBUG):
+                _LOGGER.debug(
+                    "forward %s.%s to %s",
+                    event_data.get("domain"),
+                    event_data.get("service"),
+                    describe_error(", ".join(sorted(entity_ids)), None),
+                )
             
             if self._connection is None:
                 _LOGGER.error("There is no remote connecion to send send data to")
@@ -679,11 +896,14 @@ class RemoteConnection:
             try:
                 await self._connection.send_json(data)
             except Exception as err:
-                _LOGGER.error("could not send data to remote connection: %s", err)
-                await self._disconnected()
+                _LOGGER.error("could not send data to remote connection: %s", self._describe(err))
+                await self._disconnected(err)
 
         def state_changed(entity_id, state, attr):
             """Publish remote state change on local instance."""
+            if self._is_stopping:
+                return  # unloaded: the entry's next connection relays it, cameras included
+            remote_entity_id = entity_id
             domain, _object_id = split_entity_id(entity_id)
 
             self._all_entity_names.add(entity_id)
@@ -707,7 +927,7 @@ class RemoteConnection:
                     if f[CONF_UNIT_OF_MEASUREMENT] != attr[CONF_UNIT_OF_MEASUREMENT]:
                         continue
                 try:
-                    if f[CONF_BELOW] and float(state) < f[CONF_BELOW]:
+                    if f[CONF_BELOW] is not None and float(state) < f[CONF_BELOW]:
                         _LOGGER.info(
                             "%s: ignoring state '%s', because below '%s'",
                             entity_id,
@@ -715,7 +935,7 @@ class RemoteConnection:
                             f[CONF_BELOW],
                         )
                         return
-                    if f[CONF_ABOVE] and float(state) > f[CONF_ABOVE]:
+                    if f[CONF_ABOVE] is not None and float(state) > f[CONF_ABOVE]:
                         _LOGGER.info(
                             "%s: ignoring state '%s', because above '%s'",
                             entity_id,
@@ -737,14 +957,24 @@ class RemoteConnection:
                 if raw_friendly_name
                 else object_id.replace("_", " ").title()
             )
-            entity_registry = er.async_get(self._hass)
-            entity_registry.async_get_or_create(
-                domain=domain,
-                platform='remote_homeassistant',
-                unique_id=attr['unique_id'],
-                suggested_object_id=object_id,
-                original_name=orig_name,
-            )
+            # A camera entity writes its own name, after customize: writing the remote's here too would make
+            # the two alternate at every state change.
+            if remote_entity_id not in self.cameras:
+                er.async_get(self._hass).async_get_or_create(
+                    domain=domain,
+                    platform='remote_homeassistant',
+                    unique_id=attr['unique_id'],
+                    suggested_object_id=object_id,
+                    original_name=orig_name,
+                )
+
+            # Group members refer to remote IDs; local customizations already use local IDs.
+            # Keep unexpected member values as-is: raising here would drop the link.
+            if domain == "group" and isinstance(attr.get(CONF_ENTITY_ID), list):
+                attr[CONF_ENTITY_ID] = [
+                    self._prefixed_entity_id(member) if isinstance(member, str) and valid_entity_id(member) else member
+                    for member in attr[CONF_ENTITY_ID]
+                ]
 
             # Add local customization data
             if DATA_CUSTOMIZE in self._hass.data:
@@ -756,6 +986,9 @@ class RemoteConnection:
                 if attrId == "entity_picture":
                     attr[attrId] = self._full_picture_url(value)
 
+            if domain == "camera" and self.add_cameras is not None:
+                self._update_camera(remote_entity_id, entity_id, attr["unique_id"], state, attr)
+                return
             self._entities.add(entity_id)
             self._hass.states.async_set(entity_id, state, attr)
 
@@ -771,13 +1004,16 @@ class RemoteConnection:
                 data = message["event"]["data"]
                 entity_id = data["entity_id"]
                 if not data["new_state"]:
+                    camera = self.cameras.pop(entity_id, None)
+                    self._all_entity_names.discard(entity_id)  # the remote's own ID, as state_changed adds it
                     entity_id = self._prefixed_entity_id(entity_id)
                     # entity was removed in the remote instance
                     with suppress(ValueError, AttributeError, KeyError):
                         self._entities.remove(entity_id)
-                    with suppress(ValueError, AttributeError, KeyError):
-                        self._all_entity_names.remove(entity_id)
-                    self._hass.states.async_remove(entity_id)
+                    if camera is not None:
+                        camera.async_remote_removed()
+                    else:
+                        self._hass.states.async_remove(entity_id)
                     return
 
                 state = data["new_state"]["state"]
@@ -798,6 +1034,8 @@ class RemoteConnection:
 
         def got_states(message):
             """Called when list of remote states is available."""
+            for gone in set(self.cameras) - {entity["entity_id"] for entity in message["result"]}:
+                self.cameras.pop(gone).async_remote_removed()  # removed on the remote during a drop
             for entity in message["result"]:
                 entity_id = entity["entity_id"]
                 state = entity["state"]
