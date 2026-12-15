@@ -11,7 +11,7 @@
       entity_id: persistent_notification.http_login
   conditions:
     - condition: template
-      value_template: "{{ trigger.to_state.state != off }}"
+      value_template: "{{ trigger.to_state.state != 'off' }}"
   actions:
     - action: telegram_bot.send_message
       data:
@@ -282,7 +282,7 @@
     - or:
         - condition: template
           value_template: >
-            {% set ignore = ['unknown', 'unavailable', 'none', None, null, ''] %}
+            {% set ignore = ['unknown', 'unavailable', 'none', None, 'null', ''] %}
               {{ 
                 trigger.event.data.new_state.state == 'on' and
                 (version(trigger.event.data.new_state.attributes.latest_version) != version(trigger.event.data.old_state.attributes.latest_version) or
@@ -292,7 +292,7 @@
               }}
         - condition: template
           value_template: >
-            {% set ignore = ['unknown', 'unavailable', 'none', None, null, ''] %}
+            {% set ignore = ['unknown', 'unavailable', 'none', None, 'null', ''] %}
               {{ 
                 trigger.event.data.old_state.state == 'on' and trigger.event.data.new_state.state == 'off' and
                 (version(trigger.event.data.new_state.attributes.installed_version) != version(trigger.event.data.old_state.attributes.installed_version) or

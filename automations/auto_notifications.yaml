@@ -259,7 +259,7 @@
   conditions:
     - "{{ trigger.to_state.state != trigger.from_state.state }}"
     - >
-        {% set ignore = ['unknown', 'unavailable', 'none', None, null, '', 'null'] %}
+        {% set ignore = ['unknown', 'unavailable', 'none', None, '', 'null'] %}
         {{ trigger.to_state.state not in ignore and trigger.from_state.state not in ignore }}
   actions:
     - action: telegram_bot.send_message

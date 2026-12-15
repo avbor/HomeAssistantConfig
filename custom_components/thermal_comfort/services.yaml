@@ -1,3 +1,0 @@
-reload:
-  name: Reload
-  description: Reload the YAML configuration and the Thermal Comfort entities created from it.
