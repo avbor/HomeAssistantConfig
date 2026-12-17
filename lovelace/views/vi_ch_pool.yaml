@@ -16,7 +16,7 @@ cards:
         hour24: true
         align_state: center
         entities:
-          - entity: sensor.0xa4c13801a96dffff_temperature
+          - entity: sensor.rch_0xa4c13801a96dffff_temperature
         color_thresholds:
           - value: 20
             color: "#4D93DD"

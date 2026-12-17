@@ -24,6 +24,6 @@
 #Frigate
 - sensor.frigate_detection_fps
 - sensor.frigate_ov_inference_speed
-- sensor.frigate_intel_qsv_gpu_load
+#- sensor.frigate_intel_qsv_gpu_load
 - sensor.frigate_coral_inference_speed
 - sensor.frigate_core_i5_10210u_cpu_1_60ghz_igpu_gpu_load

@@ -1,0 +1,390 @@
+{
+  "config": {
+    "flow_title": "Обнаружено устройство {vendor}",
+    "step": {
+      "zeroconf_confirm": {
+        "title": "Настроить устройство {vendor}",
+        "description": "Было обнаружено устройство с адресом {host}. Пожалуйста, вставьте ссылку 'Поделиться устройством' из мобильного приложения для завершения настройки.",
+        "data": {
+          "url": "Ссылка 'Поделиться устройством'"
+        }
+      },
+      "model_config": {
+        "title": "Введите модель устройства",
+        "description": "Пожалуйста, подтвердите или отредактируйте модель устройства. Это помогает Home Assistant правильно отображать и конфигурировать ваше устройство {vendor}.",
+        "data": {
+          "manufacturer": "Производитель (например, Ballu, Electrolux, Polaris)",
+          "model": "Модель устройства"
+        }
+      },
+      "user": {
+        "title": "Добавить сенсор температуры для рассылки",
+        "description": "Добавляет рассылку данных сенсора температуры устройствам. Это позволяет использовать любой ваш сенсор вместо встроенного для управления климатом.",
+        "data": {
+          "source_entity": "Сенсор температуры"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Указанная ссылка некорректна. Пожалуйста, убедитесь, что она начинается с rusklimat:// или polaris://",
+      "mac_mismatch": "Вставленная ссылка принадлежит другому устройству. MAC-адрес не совпадает с обнаруженным устройством.",
+      "type_mismatch": "Вставленная ссылка предназначена для другого типа устройства. Пожалуйста, скопируйте ссылку для правильного устройства."
+    },
+    "abort": {
+      "manual_setup_requires_discovery": "Для подключения этого устройства требуются специальные данные. Пожалуйста, дождитесь, пока Home Assistant автоматически обнаружит его в вашей сети."
+    }
+  },
+  "entity": {
+    "button": {
+      "activate_options": {
+        "name": "Активация опций"
+      },
+      "reset_filter": {
+        "name": "Сброс ресурса фильтра"
+      },
+      "reset_prefilter": {
+        "name": "Сброс ресурса префильтра"
+      }
+    },
+    "binary_sensor": {
+      "breezer_damper": {
+        "name": "Рециркуляция"
+      },
+      "breezer_damper_state": {
+        "name": "Режим открытого окна"
+      },
+      "co2_installed": {
+        "name": "Датчик CO₂ установлен"
+      },
+      "heater_installed": {
+        "name": "Нагреватель установлен"
+      },
+      "access_control": {
+        "name": "Контроль доступа"
+      },
+      "backlight": {
+        "name": "Подсветка"
+      },
+      "child_lock": {
+        "name": "Замок от детей"
+      },
+      "error": {
+        "name": "Ошибка"
+      },
+      "volume": {
+        "name": "Звук"
+      }
+    },
+    "climate": {
+      "syncleo_climate": {
+        "state_attributes": {
+          "fan_mode": {
+            "state": {
+              "max": "Максимальный",
+              "mid_high": "Средне-высокий",
+              "mid_low": "Средне-низкий",
+              "min": "Минимальный",
+              "quite": "Тихий",
+              "turbo": "Турбо"
+            }
+          },
+          "preset_mode": {
+            "state": {
+              "anti_frost": "Anti Frost",
+              "manual": "Ручной",
+              "auto": "Авто",
+              "night": "Ночной",
+              "turbo": "Турбо",
+              "ventilation": "Вентиляция",
+              "vacation": "Отпуск"
+            }
+          }
+        }
+      }
+    },
+    "fan": {
+      "syncleo_fan": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "manual": "Ручной",
+              "auto": "Авто",
+              "night": "Ночной",
+              "turbo": "Турбо",
+              "ventilation": "Вентиляция"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "angle_horizontal": {
+        "name": "Положение горизонтальных жалюзей"
+      },
+      "angle_vertical": {
+        "name": "Положение вертикальных жалюзей"
+      },
+      "anti_frost_temp": {
+        "name": "Температура в режиме Anti Frost"
+      },
+      "breezer_auto_intensity": {
+        "name": "Интенсивность режима AUTO"
+      },
+      "breezer_temperature": {
+        "name": "Температура выдува"
+      },
+      "eco_delta": {
+        "name": "Разница температур в режиме Eco"
+      },
+      "min_voltage": {
+        "name": "Минимальное напряжение (145+X)"
+      },
+      "night_speed": {
+        "name": "Скорость ночного режима"
+      },
+      "power_level": {
+        "name": "Мощность"
+      },
+      "swing_horizontal": {
+        "name": "Положение горизонтальных жалюзей"
+      },
+      "swing_vertical": {
+        "name": "Положение вертикальных жалюзей"
+      },
+      "vacation_temperature": {
+        "name": "Температура режима Отпуск"
+      },
+      "timer": {
+        "name": "Таймер"
+      }
+    },
+    "select": {
+      "aurus_screensaver_mode": {
+        "name": "Режим заставки",
+        "state": {
+          "screensaver_off": "Выключен",
+          "screensaver_1": "1 мин",
+          "screensaver_3": "3 мин",
+          "screensaver_5": "5 мин"
+        }
+      },
+      "breezer_melody": {
+        "name": "Melodies",
+        "state": {
+          "melody_birds_singing": "Пение птиц",
+          "melody_fireplace_sound": "Звук костра",
+          "melody_forest_sound": "Звук леса",
+          "melody_rain_sound": "Звук дождя",
+          "melody_sea_sound": "Звук моря"
+        }
+      },
+      "kettle_temperature_preset": {
+        "name": "Предустановка температуры",
+        "state": {
+          "kettle_preset_none": "Нет",
+          "kettle_preset_black_tea": "Чёрный чай",
+          "kettle_preset_baby_bottle": "Детская смесь",
+          "kettle_preset_instant_coffee": "Растворимый кофе",
+          "kettle_preset_green_tea": "Зеленый чай",
+          "kettle_preset_flower_tea": "Цветочный чай",
+          "kettle_preset_tea_bag": "Пакетированный чай",
+          "kettle_preset_red_tea": "Красный чай",
+          "kettle_preset_puer": "Пуэр",
+          "kettle_preset_oolong_tea": "Улун",
+          "kettle_preset_white_tea": "Белый чай",
+          "kettle_preset_herbal_tea": "Травяной чай"
+        }
+      },
+      "night": {
+        "name": "Настройки ночного режима",
+        "state": {
+          "night_mode_adult": "Для взрослых",
+          "night_mode_off": "Выключен",
+          "night_mode_standard": "Стандартный",
+          "night_mode_child": "Детский",
+          "night_mode_teen": "Подростковый",
+          "night_mode_aged": "Для пожилых"
+        }
+      },
+      "noiseless": {
+        "name": "Бесшумный режим",
+        "state": {
+          "noiseless_off": "Выключен",
+          "noiseless_1": "Бесшумный 1",
+          "noiseless_2": "Бесшумный 2"
+        }
+      },
+      "power": {
+        "name": "Мощность компрессора",
+        "state": {
+          "power_50": "50%",
+          "power_75": "75%",
+          "power_100": "100%"
+        }
+      },
+      "source_current_temperature": {
+        "name": "Источник температуры",
+        "state": {
+          "datasource_preset_none": "Встроенный датчик"
+        }
+      }
+    },
+    "sensor": {
+      "gateway_latency": {
+        "name": "Задержка до шлюза"
+      },
+      "gateway_packet_loss": {
+        "name": "Потери пакетов до шлюза"
+      },
+      "mqtt_latency": {
+        "name": "Задержка MQTT"
+      },
+      "remaining_time": {
+        "name": "Счетчик времени турбо"
+      },
+      "current_co2": {
+        "name": "CO2 - ppm"
+      },
+      "current_pm2": {
+        "name": "PM2.5"
+      },
+      "current_temperature": {
+        "name": "Температура притока"
+      },
+      "expendables_anode": {
+        "name": "Ресурс анода, д"
+      },
+      "expendables_filter": {
+        "name": "Ресурс фильтра"
+      },
+      "expendables_prefilter": {
+        "name": "Ресурс префильтра"
+      },
+      "tank": {
+        "name": "Бак"
+      },
+      "power": {
+        "name": "Текущая мощность"
+      }
+    },
+    "switch": {
+      "anti_meldew": {
+        "name": "Защита от плесени"
+      },
+      "aurus_a_air_clean": {
+        "name": "Очистка воздуха"
+      },
+      "aurus_pf_auto_off_display": {
+        "name": "Автовыключение дисплея"
+      },
+      "aurus_pf_half_power": {
+        "name": "Половина мощности"
+      },
+      "aurus_vrf_child_lock": {
+        "name": "Детский замок"
+      },
+      "aurus_vrf_eco_mode": {
+        "name": "Эко"
+      },
+      "aurus_vrf_noiseless_mode": {
+        "name": "Бесшумный"
+      },
+      "auto_off_backlight": {
+        "name": "Автоотключение подсветки"
+      },
+      "auto_off_display": {
+        "name": "Автоотключение дисплея"
+      },
+      "backlight": {
+        "name": "Подсветка"
+      },
+      "breeze_away": {
+        "name": "Деликатный обдув"
+      },
+      "breezer_damper": {
+        "name": "Рециркуляция"
+      },
+      "bss": {
+        "name": "BSS"
+      },
+      "child_lock": {
+        "name": "Замок от детей"
+      },
+      "damper": {
+        "name": "Обнаружение открытого окна"
+      },
+      "display_half_power": {
+        "name": "Подсветка 50%"
+      },
+      "energy_saving": {
+        "name": "Экономичный режим"
+      },
+      "freeze_protection": {
+        "name": "Автообогрев +8"
+      },
+      "fungus_proof": {
+        "name": "Профилактика грибка"
+      },
+      "goldstar_gsti_damper": {
+        "name": "Здоровье"
+      },
+      "ionization": {
+        "name": "Ионизация"
+      },
+      "keep_warm": {
+        "name": "Поддержание тепла"
+      },
+      "night": {
+        "name": "Ночной режим"
+      },
+      "noiseless": {
+        "name": "Бесшумный режим"
+      },
+      "selfclean": {
+        "name": "Самоочистка"
+      },
+      "shuft_sfms_09_anti_meldew": {
+        "name": "Защита от плесени"
+      },
+      "silence_mode": {
+        "name": "Тихий режим"
+      },
+      "smart_mode": {
+        "name": "Smart режим"
+      },
+      "turbo": {
+        "name": "Турбо режим"
+      },
+      "ultraviolet": {
+        "name": "УФ стерилизация"
+      },
+      "volume": {
+        "name": "Звук"
+      },
+      "warm_stream": {
+        "name": "Тёплый воздушный поток"
+      }
+    },
+    "water_heater": {
+      "syncleo_boiler": {
+        "state": {
+          "off": "Выключено",
+          "eco": "Низкий (700Вт)",
+          "electric": "Средний (1300Вт)",
+          "performance": "Турбо (2000Вт)",
+          "heat_pump": "NO Frost"
+        }
+      },
+      "syncleo_kettle": {
+        "state": {
+          "boiling": "Кипячение",
+          "boiling_keep": "Кипячение с подогревом",
+          "warm_up": "Разогрев",
+          "warm_up_keep": "Разогрев с удержанием",
+          "iq_boiling": "IQ кипячение",
+          "tea_time": "Чайная церемония"
+        }
+      }
+    }
+  }
+}

@@ -43,7 +43,7 @@ sysmon_pack:
   rest:
 
     # DiskIO for sda from Glances
-    - resource: http://localhost:61209/api/3/diskio/disk_name/sda
+    - resource: http://localhost:61209/api/4/diskio
       sensor:
         - name: HA VM DiskIO sda kB/s Write
           unique_id: b3989d26-2855-490a-bcec-df50b60fabcd
@@ -51,7 +51,9 @@ sysmon_pack:
           state_class: measurement
           device_class: data_rate
           icon: mdi:harddisk
-          value_template: "{{ (value_json['sda'][0].write_bytes | int(0)) / 1024 }}"
+          value_template: >
+            {% set d = value_json | selectattr('disk_name', 'eq', 'sda') | first %}
+            {{ ((d.write_bytes_rate_per_sec | float(0)) / 1024) | round(2) }}
 
         - name: HA VM DiskIO sda kB/s Read
           unique_id: db768ab0-3cec-4620-8f46-734215ecb211
@@ -59,18 +61,24 @@ sysmon_pack:
           state_class: measurement
           device_class: data_rate
           icon: mdi:harddisk
-          value_template: "{{ (value_json['sda'][0].read_bytes | int(0)) / 1024 }}"
+          value_template: >
+            {% set d = value_json | selectattr('disk_name', 'eq', 'sda') | first %}
+            {{ ((d.read_bytes_rate_per_sec | float(0)) / 1024) | round(2) }}
 
         - name: HA VM DiskIO sda IOPS Write
           unique_id: 4b27d1db-4f88-4e5e-9510-3c82d7a3e3ea
           unit_of_measurement: "iops"
           state_class: measurement
           icon: mdi:harddisk
-          value_template: "{{ value_json['sda'][0].write_count }}"
+          value_template: >
+            {% set d = value_json | selectattr('disk_name', 'eq', 'sda') | first %}
+            {{ d.write_count_rate_per_sec | int(0) }}
 
         - name: HA VM DiskIO sda IOPS Read
           unique_id: 68a5b9fe-96bf-42ff-9015-36fd99060298
           unit_of_measurement: "iops"
           state_class: measurement
           icon: mdi:harddisk
-          value_template: "{{ value_json['sda'][0].read_count }}"
+          value_template: >
+            {% set d = value_json | selectattr('disk_name', 'eq', 'sda') | first %}
+            {{ d.read_count_rate_per_sec | int(0) }}

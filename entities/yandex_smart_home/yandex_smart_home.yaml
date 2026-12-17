@@ -67,7 +67,7 @@ filter:
     - switch.keenetic_vpn_xbox_01
     - switch.keenetic_vpn_mi8
     - switch.keenetic_vpn_lenovo_tb128xu
-    - switch.keenetic_vpn_xiaomi_12_lite
+    - switch.keenetic_vpn_poco_x8_kirill
 
 entity_config:
   light.sonoff_1000f2a500:
@@ -246,10 +246,6 @@ entity_config:
   #  name: Ёлка
   #  room: Детская
 
-  light.spalnia_stol:
-    name: Ламна на столе
-    room: Спальня
-
   media_player.ue43ru7470:
     name: Телевизор
     room: Спальня
@@ -278,8 +274,8 @@ entity_config:
     name: ВПН для планшета Кирилла
     room: Квартира
 
-  switch.keenetic_vpn_xiaomi_12_lite:
-    name: ВПН для телефона Егора
+  switch.keenetic_vpn_poco_x8_kirill:
+    name: ВПН для телефона Кирилла
     room: Квартира
 
   humidifier.smartmi_humidifier_01_detskaia:

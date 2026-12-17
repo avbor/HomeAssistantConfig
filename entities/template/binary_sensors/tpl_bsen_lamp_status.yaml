@@ -4,13 +4,6 @@
 
 - binary_sensor:
 
-  - name: Лампа на столе в Спальне
-    unique_id: d9713788-f880-4316-a1fb-1c2bb2a52088
-    device_class: power
-    default_entity_id: binary_sensor.lamp_status_spalnia_stol
-    icon: mdi:desk-lamp
-    state: "{{ is_state('light.spalnia_stol', 'on') }}"
-
   - name: Бра в Спальне - Право
     unique_id: 728e5d76-ca66-42c9-ac4c-c23bd8ba6fbd
     device_class: power

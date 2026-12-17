@@ -263,9 +263,12 @@ livingroom_light_pack:
                             target:
                               entity_id: "{{ target_lamp }}"
                             data:
-                              color_temp: >-
-                                {% set color_t = (state_attr(target_lamp, 'color_temp') | int(0)) %}
-                                {{ iif ((color_t - 10) > 172, color_t - 10, 172) }}
+                              #color_temp: >-
+                              #  {% set color_t = (state_attr(target_lamp, 'color_temp') | int(0)) %}
+                              #  {{ iif ((color_t - 10) > 172, color_t - 10, 172) }}
+                              color_temp_kelvin: >-
+                                {% set color_t = (state_attr(target_lamp, 'color_temp_kelvin') | int(0)) %}
+                                {{ iif ((color_t - 100) > 2202, color_t - 100, 2202) }}
                           - wait_for_trigger:
                               trigger: event
                               event_type: zha_event
@@ -284,9 +287,12 @@ livingroom_light_pack:
                             target:
                               entity_id: "{{ target_lamp }}"
                             data:
-                              color_temp: >-
-                                {% set color_t = (state_attr(target_lamp, 'color_temp') | int(0)) %}
-                                {{ iif ((color_t + 10) < 454, color_t + 10, 454) }}
+                              #color_temp: >-
+                              #  {% set color_t = (state_attr(target_lamp, 'color_temp') | int(0)) %}
+                              #  {{ iif ((color_t + 10) < 454, color_t + 10, 454) }}
+                              color_temp_kelvin: >-
+                                {% set color_t = (state_attr(target_lamp, 'color_temp_kelvin') | int(0)) %}
+                                {{ iif ((color_t + 100 ) < 4000, color_t + 100, 4000) }}
                           - wait_for_trigger:
                               trigger: event
                               event_type: zha_event

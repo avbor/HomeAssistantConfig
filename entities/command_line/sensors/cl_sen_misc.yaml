@@ -5,7 +5,6 @@
 - sensor:
     name: Supervisor updates
     unique_id: dd7f56f4-0f40-4e02-be6f-9b4c0f4b11a7
-#    command: 'curl -s http://supervisor/supervisor/info -H "Authorization: Bearer $(printenv SUPERVISOR_TOKEN)" | jq ''{"newest_version":.data.version_latest,"current_version":.data.version,"addons":[.data.addons[] | select(.version != .version_latest)]}'''
     command: 'curl -s --unix-socket "$SUPERVISOR_SOCKET" http://localhost/supervisor/info | jq ''{"newest_version":.data.version_latest,"current_version":.data.version,"addons":[.data.addons[] | select(.version != .version_latest)]}'''
     value_template: "{{ value_json.addons | length }}"
     json_attributes:
@@ -13,13 +12,6 @@
       - current_version
       - addons
     unit_of_measurement: pending update(s)
-
-#- sensor:
-#    name: Addons Mosquitto State
-#    unique_id: 14b4788c-7cbc-402a-8d74-bbf3271e1201
-#    #command: 'curl -s http://supervisor/addons/core_mosquitto/info -H "Authorization: Bearer $(printenv SUPERVISOR_TOKEN)" | jq -r ''.data.state'''
-#    command: 'curl -s --unix-socket "$SUPERVISOR_SOCKET" http://localhost/supervisor/addons/core_mosquitto/info | jq ''{"newest_version":.data.version_latest,"current_version":.data.version,"addons":[.data.addons[] | select(.version != .version_latest)]}'''
-#    scan_interval: 10
 
 - sensor:
     name: YAML Code Lines Count
@@ -31,7 +23,7 @@
 - sensor:
     name: ERRORS in System Log [command line]
     unique_id: 5a211dc9-0aaa-473d-9338-feb8d9d2be1b
-    command: grep -c -E "^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3} ERROR .*$" /config/home-assistant.log || true
+    command: grep -c -E "^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}([+-][0-9]{2}:[0-9]{2}|Z)? ERROR .*$" /config/home-assistant.log || true
     scan_interval: 3600
     unit_of_measurement: pc
 
@@ -39,7 +31,7 @@
     name: WARNINGS in System Log [command line]
     unique_id: 5b31acd1-4cfc-4cbd-a25a-fcad4be751c2
     command: >
-      grep -E "^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3} WARNING .*$" /config/home-assistant.log |
+      grep -E "^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}([+-][0-9]{2}:[0-9]{2}|Z)? WARNING .*$" /config/home-assistant.log |
       grep -c -v -E "^.+ We found a custom integration .+ which has not been tested by Home Assistant.+$" || true
     scan_interval: 3600
     unit_of_measurement: pc

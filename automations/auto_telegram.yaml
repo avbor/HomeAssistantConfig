@@ -208,7 +208,6 @@
         Люстра в спальне: *{{ states('light.sonoff_1001053235') }}*
         Бра в спальне - лево: *{{ states('light.sonoff_01minizb_47ef08fe_on_off') }}*
         Бра в спальне - право: *{{ states('light.sonoff_1001045426') }}*
-        Лампа на столе в спальне: *{{ states('light.spalnia_stol') }}*
         `-= Шторы =-`
         Кухня - левая: *{{ states('cover.tze200_rddyvrci_ts0601_5c2fbdfe_window_covering') }}*
         Кухня - правая: *{{ states('cover.tze200_rddyvrci_ts0601_df30bdfe_window_covering') }}*

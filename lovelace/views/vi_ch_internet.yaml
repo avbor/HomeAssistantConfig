@@ -63,3 +63,35 @@ cards:
           - entity: sensor.rch_ch_lte_modem_phycell_id
             icon: mdi:radio-tower
             name: "Physical Cell ID (PCI)"
+  - type: vertical-stack
+    cards:
+      - type: markdown
+        content: '### <center>Internet Speed</center>'
+      - type: entities
+        entities:
+          - entity: button.rch_speedtest_rt_ru_run_speedtest
+            name: Измерить скорость
+          - type: divider
+          - entity: sensor.rch_speedtest_rt_ru_upload
+            type: custom:multiple-entity-row
+            name: Результат
+            state_header: Upload
+            icon: []
+            entities:
+              - entity: sensor.rch_speedtest_rt_ru_download
+                name: Download
+          - entity: sensor.rch_speedtest_rt_ru_last_test
+            name: Последний тест
+      - type: statistics-graph
+        entities:
+          - entity: sensor.rch_speedtest_rt_ru_download
+            name: Download
+          - entity: sensor.rch_speedtest_rt_ru_upload
+            name: Upload
+        days_to_show: 7
+        period: hour
+        chart_type: bar
+        stat_types:
+          - max
+        hide_legend: true
+        expand_legend: false

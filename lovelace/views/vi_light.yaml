@@ -398,7 +398,7 @@ cards:
           type: conditional
           conditions:
             - condition: state
-              entity: light.spalnia_stol
+              entity: light.ikea_of_sweden_tradfri_bulb_e14_ws_opal_600lm_light_2
               state_not: "unavailable"
           card:
             type: vertical-stack

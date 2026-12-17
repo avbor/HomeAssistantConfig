@@ -25,9 +25,9 @@
           - media_player.yandex_station_mini2_spalnia
           - media_player.yandex_station_lite_prikhozhaya
         state: "playing"
-      - condition: state
-        entity_id: group.all_xbox
-        state: "on"
+#      - condition: state
+#        entity_id: group.all_xbox
+#        state: "on"
   actions:
     - action: homeassistant.turn_off
       target:
@@ -40,4 +40,4 @@
       target:
         entity_id:
           - group.all_yandex_stations
-          - group.all_xbox
+#          - group.all_xbox

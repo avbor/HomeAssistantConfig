@@ -14,7 +14,7 @@
 
 - alias: "HA: Create Daily Backup"
   id: acac055e-ea1e-41cd-9f46-62e7a8c006aa
-  initial_state: true
+  #initial_state: true
   triggers:
     - trigger: time
       at: "01:00:00"
@@ -142,8 +142,8 @@
       to: "on"
   conditions:
     - condition: state
-      entity_id: sensor.addons_mostuitto_state
-      state: "started"
+      entity_id: binary_sensor.mosquitto_broker_running
+      state: "on"
   actions:
     - parallel:
         - action: hassio.addon_restart

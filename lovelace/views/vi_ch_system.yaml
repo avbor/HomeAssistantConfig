@@ -10,11 +10,11 @@ cards:
       - type: horizontal-stack
         cards:
           - type: sensor
-            entity: sensor.0x00158d000802df91_temperature
+            entity: sensor.rch_0x00158d000802df91_temperature
             name: Температура
             graph: line
           - type: sensor
-            entity: sensor.0x00158d000802df91_humidity
+            entity: sensor.rch_0x00158d000802df91_humidity
             name: Влажность
             graph: line
       - type: horizontal-stack

@@ -168,6 +168,53 @@ cards:
               - entity: sensor.rch_0xbc8d7efffe79db9f_current
                 name: false
                 format: precision1
+      - type: horizontal-stack
+        cards:
+          - type: tile
+            entity: climate.rch_country_house_filtration_well_drain_pipe
+            name: Слив
+            icon: mdi:pipe
+            show_entity_picture: false
+            hide_state: true
+            vertical: false
+            features:
+              - type: target-temperature
+              - style: icons
+                type: climate-hvac-modes
+            features_position: inline
+          - type: custom:mini-graph-card
+            name: Температура
+            icon: mdi:thermometer
+            cache: false
+            hours_to_show: 24
+            points_per_hour: 12
+            lower_bound_secondary: 0
+            upper_bound_secondary: 100
+            line_width: 2
+            font_size: 75
+            font_size_header: 12
+            height: 80
+            decimals: 1
+            hour24: true
+            align_state: center
+            entities:
+              - entity: sensor.rch_0xa4c1381b6f98ffff_temperature
+                name: Температура
+              - entity: sensor.rch_ch_filtration_well_heating_cable_status
+                y_axis: secondary
+                aggregate_func: max
+                smoothing: false
+                show_legend: false
+                show_line: false
+                show_points: false
+                color: salmon
+            show:
+              name: false
+              icon: false
+              labels: false
+              legend: false
+              labels_secondary: false
+              fill: fade
 
   - type: vertical-stack
     cards:

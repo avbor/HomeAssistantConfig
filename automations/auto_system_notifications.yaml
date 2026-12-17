@@ -462,8 +462,12 @@
 - alias: "Auto Backup Completed [notify to group system]"
   id: fef0c4de-e2ba-419b-b49e-ff39449e6481
   triggers:
-    trigger: event
-    event_type: auto_backup.backup_successful
+    - trigger: event.received
+      target:
+        entity_id: event.backup_automatic_backup
+      options:
+        event_type:
+          - completed
   actions:
     - action: telegram_bot.send_message
       data:
@@ -471,13 +475,16 @@
         parse_mode: html
         message: |
           <i>INFO:</i> Создание резервной копии завершилось успешно.
-          Имя: {{ trigger.event.data.name }}
 
 - alias: "Auto Backup Failure [notify to group system]"
   id: 24f2bb2c-3e2c-47b5-ba9a-a92f0f5bf63a
   triggers:
-    trigger: event
-    event_type: auto_backup.backup_failed
+    - trigger: event.received
+      target:
+        entity_id: event.backup_automatic_backup
+      options:
+        event_type:
+          - failed
   actions:
     - action: telegram_bot.send_message
       data:
@@ -486,5 +493,4 @@
         title: "<b>Внимание!</b>"
         message: |
           Создание резервной копии завершилось ошибкой.
-          Имя: {{ trigger.event.data.name }}
-          Ошибка: {{ trigger.event.data.error }}
+          Ошибка: {{ state_attr('event.backup_automatic_backup', 'failed_reason') }}

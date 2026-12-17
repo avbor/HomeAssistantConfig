@@ -166,7 +166,7 @@ bedroom_light_pack:
             sequence:
               - action: light.toggle
                 target:
-                  entity_id: light.spalnia_stol
+                  entity_id: light.ikea_of_sweden_tradfri_bulb_e14_ws_opal_600lm_light_2
           - alias: 'command: move'
             conditions:
               - condition: template

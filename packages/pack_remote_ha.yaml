@@ -1,0 +1,27 @@
+#################################################
+# Package Remote Home Assistant
+#################################################
+
+ha_remote:
+
+  remote_homeassistant:
+    instances:
+      - host: !secret ch_ha_ip
+        port: 8123
+        secure: false
+        verify_ssl: false
+        access_token: !secret ch_ha_access_token
+        entity_prefix: "rch_"
+        entity_friendly_name_prefix: "RCH-"
+        service_prefix: "rch_"
+        exclude:
+          domains:
+            - update
+            - device_tracker
+            - conversation
+            - person
+            - sun
+            - zone
+            - todo
+          entities:
+            - binary_sensor.rh_coutry_house_presence

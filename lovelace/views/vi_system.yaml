@@ -221,7 +221,7 @@ cards:
                     <h4>Missing Entities: {{ states("sensor.watchman_missing_entities") }}</h4>
                   </td>
                   <td align="right">
-                    <h4>Missing Services: {{ states("sensor.watchman_missing_services") }}</h4>
+                    <h4>Missing Actions: {{ states("sensor.watchman_missing_actions") }}</h4>
                   </td>
                 </tr>
               </table> 

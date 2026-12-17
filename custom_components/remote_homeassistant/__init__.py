@@ -372,7 +372,7 @@ class RemoteConnection:
         self._hass = hass
         self._entry = config_entry
         self._secure = config_entry.data.get(CONF_SECURE, False)
-        self._verify_ssl = config_entry.data.get(CONF_VERIFY_SSL, False)
+        self._verify_ssl = config_entry.data.get(CONF_VERIFY_SSL, True)
         self._access_token = config_entry.data.get(CONF_ACCESS_TOKEN)
         self._max_msg_size = config_entry.data.get(CONF_MAX_MSG_SIZE, DEFAULT_MAX_MSG_SIZE)
 
@@ -480,7 +480,18 @@ class RemoteConnection:
                     headers={"Authorization": f"Bearer {self._access_token}"},
                 )
                 response.raise_for_status()
-                return await response.read(), response.content_type
+                # Bounded like a websocket message: a remote must not fill the memory of this instance.
+                body = bytearray()
+                async for chunk in response.content.iter_chunked(65536):
+                    body += chunk
+                    if len(body) > self._max_msg_size:
+                        response.close()
+                        _LOGGER.warning(
+                            "%s: %s is larger than the maximum message size of %s bytes",
+                            self.log_name, path, self._max_msg_size,
+                        )
+                        return None, None
+                return bytes(body), response.content_type
         except (aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.debug("could not fetch %s from %s: %s", path, self.log_name, self._describe(err))
             return None, None

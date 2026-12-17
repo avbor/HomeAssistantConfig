@@ -1,0 +1,23 @@
+{
+  "domain": "syncleo",
+  "name": "Syncleo (Rusclimate/Polaris) WiFi (UDP)",
+  "codeowners": [
+    "@DeKaN"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "network",
+    "zeroconf"
+  ],
+  "documentation": "https://github.com/DeKaN/ha-syncleo",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/DeKaN/ha-syncleo/issues",
+  "requirements": [
+    "pysyncleo==0.4.1"
+  ],
+  "version": "0.7.0",
+  "zeroconf": [
+    "_syncleo._udp.local."
+  ]
+}

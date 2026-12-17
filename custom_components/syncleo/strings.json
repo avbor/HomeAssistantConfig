@@ -1,0 +1,390 @@
+{
+  "config": {
+    "flow_title": "Discovered {vendor} Device",
+    "step": {
+      "zeroconf_confirm": {
+        "title": "Set up {vendor} Device",
+        "description": "A device was discovered at {host}. Please paste the 'Device Share URL' from the mobile app to complete setup.",
+        "data": {
+          "url": "Device Share URL"
+        }
+      },
+      "model_config": {
+        "title": "Enter Device Model",
+        "description": "Please confirm or edit the extracted device model. This helps Home Assistant correctly display and configure your {vendor} device.",
+        "data": {
+          "manufacturer": "Manufacturer (e.g., Ballu, Electrolux, Polaris)",
+          "model": "Device Model"
+        }
+      },
+      "user": {
+        "title": "Add temperature sensor broadcasting",
+        "description": "Adds broadcasting temperature sensor to devices. It allows to use any your sensor instead of device built-in for climate control.",
+        "data": {
+          "source_entity": "Temperature sensor"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "The provided URL is invalid. Please ensure it starts with rusklimat:// or polaris://",
+      "mac_mismatch": "The pasted URL belongs to a different device. The MAC address does not match the discovered device.",
+      "type_mismatch": "The pasted URL is for a different device type. Please copy the link for the correct device."
+    },
+    "abort": {
+      "manual_setup_requires_discovery": "This device requires specific data to connect. Please wait for Home Assistant to automatically discover it on your network."
+    }
+  },
+  "entity": {
+    "button": {
+      "activate_options": {
+        "name": "Activate options"
+      },
+      "reset_filter": {
+        "name": "Reset filter life"
+      },
+      "reset_prefilter": {
+        "name": "Reset prefilter life"
+      }
+    },
+    "binary_sensor": {
+      "breezer_damper": {
+        "name": "Recirculation"
+      },
+      "breezer_damper_state": {
+        "name": "Open window mode"
+      },
+      "co2_installed": {
+        "name": "CO₂ sensor installed"
+      },
+      "heater_installed": {
+        "name": "Heater installed"
+      },
+      "access_control": {
+        "name": "Access Control"
+      },
+      "backlight": {
+        "name": "Backlight"
+      },
+      "child_lock": {
+        "name": "Child lock"
+      },
+      "error": {
+        "name": "Error"
+      },
+      "volume": {
+        "name": "Sound"
+      }
+    },
+    "climate": {
+      "syncleo_climate": {
+        "state_attributes": {
+          "fan_mode": {
+            "state": {
+              "max": "Max",
+              "mid_high": "Mid-High",
+              "mid_low": "Mid-Low",
+              "min": "Min",
+              "quite": "Quite",
+              "turbo": "Turbo"
+            }
+          },
+          "preset_mode": {
+            "state": {
+              "anti_frost": "Anti Frost",
+              "manual": "Manual",
+              "auto": "Auto",
+              "night": "Sleep",
+              "turbo": "Turbo",
+              "ventilation": "Fan",
+              "vacation": "Vacation"
+            }
+          }
+        }
+      }
+    },
+    "fan": {
+      "syncleo_fan": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "manual": "Manual",
+              "auto": "Auto",
+              "night": "Sleep",
+              "turbo": "Turbo",
+              "ventilation": "Fan"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "angle_horizontal": {
+        "name": "Horizontal blinds position"
+      },
+      "angle_vertical": {
+        "name": "Vertical blinds position"
+      },
+      "anti_frost_temp": {
+        "name": "Anti Frost Threshold"
+      },
+      "breezer_auto_intensity": {
+        "name": "AUTO mode intensity"
+      },
+      "breezer_temperature": {
+        "name": "Output temperature"
+      },
+      "eco_delta": {
+        "name": "Eco Delta Temperature"
+      },
+      "min_voltage": {
+        "name": "Min voltage (145+X)"
+      },
+      "night_speed": {
+        "name": "Night mode speed"
+      },
+      "power_level": {
+        "name": "Power Level"
+      },
+      "swing_horizontal": {
+        "name": "Horizontal blinds position"
+      },
+      "swing_vertical": {
+        "name": "Vertical blinds position"
+      },
+      "vacation_temperature": {
+        "name": "Vacation temperature"
+      },
+      "timer": {
+        "name": "Timer"
+      }
+    },
+    "sensor": {
+      "gateway_latency": {
+        "name": "Gateway latency"
+      },
+      "gateway_packet_loss": {
+        "name": "Gateway packet loss"
+      },
+      "mqtt_latency": {
+        "name": "MQTT latency"
+      },
+      "remaining_time": {
+        "name": "Turbo timer"
+      },
+      "current_co2": {
+        "name": "CO2 - ppm"
+      },
+      "current_pm2": {
+        "name": "PM2.5"
+      },
+      "current_temperature": {
+        "name": "Inlet temperature"
+      },
+      "expendables_anode": {
+        "name": "Anode resource, d"
+      },
+      "expendables_filter": {
+        "name": "Filter resource"
+      },
+      "expendables_prefilter": {
+        "name": "Prefilter resource"
+      },
+      "tank": {
+        "name": "Water Tank"
+      },
+      "power": {
+        "name": "Current power"
+      }
+    },
+    "select": {
+      "aurus_screensaver_mode": {
+        "name": "Screensaver mode",
+        "state": {
+          "screensaver_off": "Off",
+          "screensaver_1": "1 min",
+          "screensaver_3": "3 min",
+          "screensaver_5": "5 min"
+        }
+      },
+      "breezer_melody": {
+        "name": "Melodies",
+        "state": {
+          "melody_birds_singing": "Birds singing",
+          "melody_fireplace_sound": "Fireplace sound",
+          "melody_forest_sound": "Forest sound",
+          "melody_rain_sound": "Rain sound",
+          "melody_sea_sound": "Sea sound"
+        }
+      },
+      "kettle_temperature_preset": {
+        "name": "Temperature preset",
+        "state": {
+          "kettle_preset_none": "None",
+          "kettle_preset_black_tea": "Black tea",
+          "kettle_preset_baby_bottle": "Baby bottle",
+          "kettle_preset_instant_coffee": "Instant coffee",
+          "kettle_preset_green_tea": "Green tea",
+          "kettle_preset_flower_tea": "Flower tea",
+          "kettle_preset_tea_bag": "Tea bag",
+          "kettle_preset_red_tea": "Red tea",
+          "kettle_preset_puer": "Pu’er",
+          "kettle_preset_oolong_tea": "Oolong tea",
+          "kettle_preset_white_tea": "White tea",
+          "kettle_preset_herbal_tea": "Herbal tea"
+        }
+      },
+      "night": {
+        "name": "Night mode settings",
+        "state": {
+          "night_mode_adult": "Adult",
+          "night_mode_off": "Off",
+          "night_mode_standard": "Standard",
+          "night_mode_child": "Child",
+          "night_mode_teen": "Teen",
+          "night_mode_aged": "The aged"
+        }
+      },
+      "noiseless": {
+        "name": "Noiseless",
+        "state": {
+          "noiseless_off": "Off",
+          "noiseless_1": "Noiseless 1",
+          "noiseless_2": "Noiseless 2"
+        }
+      },
+      "power": {
+        "name": "Power Selection",
+        "state": {
+          "power_50": "50%",
+          "power_75": "75%",
+          "power_100": "100%"
+        }
+      },
+      "source_current_temperature": {
+        "name": "Temperature Source",
+        "state": {
+          "datasource_preset_none": "Internal Sensor"
+        }
+      }
+    },
+    "switch": {
+      "anti_meldew": {
+        "name": "Anti – Mildew"
+      },
+      "aurus_a_air_clean": {
+        "name": "Air clean"
+      },
+      "aurus_pf_auto_off_display": {
+        "name": "Auto off display"
+      },
+      "aurus_pf_half_power": {
+        "name": "Half power"
+      },
+      "aurus_vrf_child_lock": {
+        "name": "Child Lock"
+      },
+      "aurus_vrf_eco_mode": {
+        "name": "Eco"
+      },
+      "aurus_vrf_noiseless_mode": {
+        "name": "Noiseless"
+      },
+      "auto_off_backlight": {
+        "name": "Auto-off backlight"
+      },
+      "auto_off_display": {
+        "name": "Auto off display"
+      },
+      "backlight": {
+        "name": "Backlight"
+      },
+      "breeze_away": {
+        "name": "Breeze Away"
+      },
+      "breezer_damper": {
+        "name": "Recirculation"
+      },
+      "bss": {
+        "name": "BSS"
+      },
+      "child_lock": {
+        "name": "Child Lock"
+      },
+      "damper": {
+        "name": "Damper"
+      },
+      "display_half_power": {
+        "name": "50% backlight"
+      },
+      "energy_saving": {
+        "name": "Energy Saving"
+      },
+      "freeze_protection": {
+        "name": "Freeze Protection +8"
+      },
+      "fungus_proof": {
+        "name": "Fungus proof"
+      },
+      "goldstar_gsti_damper": {
+        "name": "Health"
+      },
+      "ionization": {
+        "name": "Ionization"
+      },
+      "keep_warm": {
+        "name": "Keep Warm"
+      },
+      "night": {
+        "name": "Night Mode"
+      },
+      "noiseless": {
+        "name": "Noiseless"
+      },
+      "selfclean": {
+        "name": "Self clean"
+      },
+      "shuft_sfms_09_anti_meldew": {
+        "name": "Anti – Mildew"
+      },
+      "silence_mode": {
+        "name": "Silence Mode"
+      },
+      "smart_mode": {
+        "name": "Smart Mode"
+      },
+      "turbo": {
+        "name": "Turbo Mode"
+      },
+      "ultraviolet": {
+        "name": "UV Sterilization"
+      },
+      "volume": {
+        "name": "Sound"
+      },
+      "warm_stream": {
+        "name": "Warm Air Stream"
+      }
+    },
+    "water_heater": {
+      "syncleo_boiler": {
+        "state": {
+          "off": "Off",
+          "eco": "Low (700W)",
+          "electric": "Mid (1300W)",
+          "performance": "Turbo (2000W)",
+          "heat_pump": "NO Frost"
+        }
+      },
+      "syncleo_kettle": {
+        "state": {
+          "boiling": "Boiling",
+          "boiling_keep": "Boiling with keep",
+          "warm_up": "Warm up",
+          "warm_up_keep": "Warm up with keep",
+          "iq_boiling": "IQ Boiling",
+          "tea_time": "Tea time"
+        }
+      }
+    }
+  }
+}
