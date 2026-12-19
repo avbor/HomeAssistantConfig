@@ -7,6 +7,7 @@
   port: 8086
   username: !secret influxdb_user
   password: !secret influxdb_pass
+  scan_interval: 60
   queries:
     - name: InfluxDB Database Size
       unit_of_measurement: MB
@@ -14,7 +15,7 @@
       group_function: sum
       measurement: '"monitor"."shard"'
       database: _internal
-      where: "time > now() - 10s"
+      where: "time > now() - 20s AND time <= now() - 10s"
       field: diskBytes
 
 - platform: time_date
