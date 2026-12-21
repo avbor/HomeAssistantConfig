@@ -52,6 +52,8 @@
 !www/weather_icons/*
 !zigbee2mqtt/
 !zigbee2mqtt/*
+!zigbee2mqtt/*/external_converters/
+!zigbee2mqtt/*/external_converters/*
 !zigpy_ota/
 !zigpy_ota/*
 #################################
@@ -72,3 +74,4 @@ known_devices.yaml
 secrets.yaml
 packages/pack_private.yaml
 go2rtc.yaml
+zigbee2mqtt/*/external_converters/node_modules

@@ -253,6 +253,19 @@ go2rtc:
   url: !secret go2rtc_url
 
 yandex_station:
+  devices:
+    # Спальня
+    !secret ya_station_bedroom:
+      host: 172.16.16.198
+    # Гостиная
+    !secret ya_station_livingroom:
+      host: 172.16.16.188
+    # Детская
+    !secret ya_station_nursery:
+      host: 172.16.16.187
+    # Прихожая
+    !secret ya_station_hall:
+      host: 172.16.16.13
   include:
     - Водонагреватель
   media_players:
