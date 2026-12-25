@@ -55,10 +55,13 @@ ch_energy_pack:
           icon: mdi:cash
           state: >-
             {% set t1_tariff = state_attr('sensor.mes_55384_014_37_account', 'zone_t1_tariff') | float(-1) %}
-            {% if t1_tariff != -1 %}
-              {{ t1_tariff }}
+            {% set t1_tariff_calc = states('sensor.country_house_energy_cost_mes_t1_calculated') | float(-1) %}
+            {% if t1_tariff_calc > 0 %}
+              {{ t1_tariff_calc | round(2) }}
+            {% elif t1_tariff > 0 %}
+              {{ t1_tariff | round(2) }}
             {% else %}
-              {{ 5.13 }}
+              {{ 7.46 }}
             {% endif %}
 
         # Main
@@ -641,6 +644,18 @@ ch_energy_pack:
                 {{ now() }}
               {% endif %}
 
+    # Energy Cost (RUB per kWh) calculated
+    - trigger:
+      - platform: event
+        event_type: ch_mes_tariff_calculated
+      unique_id: fcef0f01-9b5d-44e5-a0f5-d1cde9af6d59
+      sensor:
+        - name: country_house_energy_cost_mes_t1_calculated
+          unique_id: 2951aadc-81f5-4c03-8d59-1c8060ca4445
+          unit_of_measurement: "RUB/kWh"
+          icon: mdi:currency-rub
+          state: "{{ trigger.event.data.tariff | float(0) | round(2) }}"
+
   # Sensors
   # sensor:
 
@@ -724,6 +739,77 @@ ch_energy_pack:
 
   # Automations
   automation:
+
+    # Get current cost per kWh from MES
+    - alias: "CH Get current cost per kWh from MES"
+      id: 8fe24a70-6103-4395-92cc-8612aae0c697
+      mode: single
+      trigger:
+        - platform: time
+          at: "10:05:00"
+        - platform: homeassistant
+          event: start
+      action:
+        - delay:
+            minutes: 5
+        - condition: state
+          entity_id: sensor.mes_55384_014_37_meter_44259893
+          state: "Ошибок нет"
+        - parallel:
+            - sequence:
+                - delay:
+                    milliseconds: 300
+                - action: lkcomu_interrao.calculate_indications
+                  target:
+                    entity_id: sensor.mes_55384_014_37_meter_44259893
+                  data:
+                    indications:
+                      t1: 1
+                    incremental: true
+                    ignore_period: true
+                - delay:
+                    seconds: 3
+                - action: lkcomu_interrao.calculate_indications
+                  target:
+                    entity_id: sensor.mes_55384_014_37_meter_44259893
+                  data:
+                    indications:
+                      t1: 2
+                    incremental: true
+                    ignore_period: true
+
+            - sequence:
+                - wait_for_trigger:
+                    - platform: event
+                      event_type: lkcomu_interrao_calculate_indications
+                      event_data:
+                        entity_id: sensor.mes_55384_014_37_meter_44259893
+                        success: true
+                  timeout:
+                    seconds: 60
+                  continue_on_timeout: false
+                - variables:
+                    cost_1: "{{ wait.trigger.event.data.charged | float }}"
+                - wait_for_trigger:
+                    - platform: event
+                      event_type: lkcomu_interrao_calculate_indications
+                      event_data:
+                        entity_id: sensor.mes_55384_014_37_meter_44259893
+                        success: true
+                  timeout:
+                    seconds: 60
+                  continue_on_timeout: false
+                - variables:
+                    cost_2: "{{ wait.trigger.event.data.charged | float }}"
+                    tariff: "{{ (cost_2 - cost_1) | round(2) }}"
+
+                - if:
+                    - condition: template
+                      value_template: "{{ tariff > 0 and tariff < 50 }}"
+                  then:
+                    - event: ch_mes_tariff_calculated
+                      event_data:
+                        tariff: "{{ tariff }}"
 
     # Set current cost per kWh
     - alias: CH Set current cost per kWh

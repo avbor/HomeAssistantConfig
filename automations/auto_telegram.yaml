@@ -8,6 +8,9 @@
   triggers:
     trigger: event
     event_type: telegram_text
+  conditions:
+    - condition: template
+      value_template: "{{ not (trigger.event.data.text | default('') is match('^magnet:\\?')) }}"
   actions:
     - action: telegram_bot.send_message
       data:

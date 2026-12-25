@@ -31,8 +31,7 @@ mqtt:
   password: VzHJG3UanYHp5p4hGzwXirnL79Vtpgw4GvZbxfZ9SSVFCh3HzPwG8Jc2UYqoKskk
   base_topic: zigbee2mqtt_1
 serial:
-  port: >-
-    /dev/serial/by-id/usb-ITead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_7e93dcb7b529ec119ab3c99c40c9ce8d-if00-port0
+  port: /dev/serial/by-id/usb-ITead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_7e93dcb7b529ec119ab3c99c40c9ce8d-if00-port0
   adapter: zstack
 frontend:
   enabled: true
@@ -44,6 +43,7 @@ availability:
 devices:
   '0x00158d000413b210':
     friendly_name: Датчик газа на Кухне
+    gas_reset_threshold: 5
   '0x00158d00054eacc7':
     friendly_name: Реле Aqara Водопроводные краны
   '0xd44867fffe60d52c':

@@ -68,6 +68,8 @@ logger:
     #telegram.ext.dispatcher: debug
     #homeassistant.components.rest: debug
     #homeassistant.components.rest.switch: debug
+    #custom_components.lkcomu_interrao: debug
+    #interrao_lkcomu: debug
   filters:
     homeassistant.loader:
       - "We found a custom integration .* which has not been tested by Home Assistant.*"

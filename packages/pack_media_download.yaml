@@ -1,0 +1,179 @@
+#################################################
+# Package for Transmission & TorrServer via Telegram
+#################################################
+
+media_download_pack:
+
+  input_text:
+    dl_pending_torrent_data:
+      name: Путь к файлу или magnet ожидающего торрента
+      max: 255
+
+  rest_command:
+    torrserver_add:
+      url: "http://172.16.16.215:8090/torrents"
+      method: POST
+      content_type: "application/json"
+      payload: >
+        {
+          "action": "add",
+          "link": "{{ link }}",
+          "save_to_db": true
+        }
+
+  shell_command:
+    cleanup_torrent_file: "rm -f /config/www/*.torrent"
+
+  automation:
+    - alias: "MD Telegram: Добавление торрентов в Transmission / TorrServer"
+      id: 73e848ac-8c91-4350-af2a-a873a85f22ac
+      mode: single
+      triggers:
+        - trigger: event
+          event_type: telegram_attachment
+          id: file
+        - trigger: event
+          event_type: telegram_text
+          id: magnet
+        - trigger: event
+          event_type: telegram_callback
+          id: callback
+      conditions:
+        - or:
+            - and:
+                - condition: trigger
+                  id: callback
+                - condition: template
+                  value_template: "{{ trigger.event.data.data | default('') is match('^/dl_') }}"
+            - and:
+                - condition: trigger
+                  id: file
+                - condition: template
+                  value_template: "{{ trigger.event.data.file_name | default('') | lower is match('.*\\.torrent$') }}"
+            - and:
+                - condition: trigger
+                  id: magnet
+                - condition: template
+                  value_template: "{{ trigger.event.data.text | default('') is match('^magnet:\\?') }}"
+      actions:
+        - choose:
+            - conditions:
+                - condition: trigger
+                  id: file
+              sequence:
+                - action: telegram_bot.download_file
+                  data:
+                    config_entry_id: 01JZ7XB1674BFFM91K00WYTE7W
+                    directory_path: "/config/www"
+                    file_id: "{{ trigger.event.data.file_id }}"
+                  response_variable: downloaded_file
+                - action: input_text.set_value
+                  target:
+                    entity_id: input_text.dl_pending_torrent_data
+                  data:
+                    value: "{{ downloaded_file.file_path }}"
+                - action: telegram_bot.send_message
+                  data:
+                    chat_id: "{{ trigger.event.data.chat_id }}"
+                    parse_mode: html
+                    message: "📁 Файл получен: <code>{{ trigger.event.data.file_name | e }}</code>\nКуда отправить?"
+                    inline_keyboard:
+                      - "🎬 Фильмы:/dl_films, 📺 Сериалы:/dl_series"
+                      - "🧸 Мульты:/dl_mults, 🎠 Мультсериалы:/dl_multseries"
+                      - "🎵 Музыка:/dl_music, 📥 Downloads:/dl_downloads"
+                      - "▶️ Смотреть онлайн (TorrServer):/dl_torrserver"
+            - conditions:
+                - condition: trigger
+                  id: magnet
+              sequence:
+                - action: input_text.set_value
+                  target:
+                    entity_id: input_text.dl_pending_torrent_data
+                  data:
+                    value: >
+                      {% set m = trigger.event.data.text | regex_findall('xt=urn:btih:([a-zA-Z0-9]+)') %}
+                      {{ 'magnet:?xt=urn:btih:' ~ m[0] if m else trigger.event.data.text[:255] }}
+                - action: telegram_bot.send_message
+                  data:
+                    chat_id: "{{ trigger.event.data.chat_id }}"
+                    parse_mode: html
+                    message: "📁 Файл получен: <code>{{ trigger.event.data.file_name | e }}</code>\nКуда отправить?"
+                    inline_keyboard:
+                      - "🎬 Фильмы:/dl_films, 📺 Сериалы:/dl_series"
+                      - "🧸 Мульты:/dl_mults, 🎠 Мультсериалы:/dl_multseries"
+                      - "🎵 Музыка:/dl_music, 📥 Downloads:/dl_downloads"
+                      - "▶️ Смотреть онлайн (TorrServer):/dl_torrserver"
+            - conditions:
+                - condition: trigger
+                  id: callback
+              sequence:
+                - variables:
+                    cmd: "{{ trigger.event.data.data }}"
+                    source: "{{ states('input_text.dl_pending_torrent_data') }}"
+                    resolved_url: >
+                      {%- if source.startswith('/config/www/') -%}
+                        http://172.16.16.245:8123/local/{{ source[12:] | urlencode }}
+                      {%- else -%}
+                        {{ source }}
+                      {%- endif -%}
+                    target_dir: >
+                      {% if cmd in ['/dl_films', '/dl_mults'] %}/media-01/_downloads/radarr
+                      {% elif cmd in ['/dl_series', '/dl_multseries'] %}/media-01/_downloads/sonarr
+                      {% elif cmd == '/dl_music' %}/media-01/Music
+                      {% else %}/downloads
+                      {% endif %}
+                - if:
+                    - condition: template
+                      value_template: "{{ cmd == '/dl_torrserver' }}"
+                  then:
+                    - action: rest_command.torrserver_add
+                      data:
+                        link: "{{ resolved_url }}"
+                    - action: telegram_bot.answer_callback_query
+                      data:
+                        callback_query_id: "{{ trigger.event.data.id }}"
+                        message: "▶️ Добавлено в TorrServer!"
+                    - action: telegram_bot.edit_message
+                      data:
+                        chat_id: "{{ trigger.event.data.chat_id }}"
+                        message_id: "{{ trigger.event.data.message.message_id }}"
+                        parse_mode: html
+                        message: "▶️ Добавлено в <b>TorrServer</b> для онлайн-просмотра!"
+                  else:
+                    - action: transmission.add_torrent
+                      data:
+                        entry_id: 3e641c487937c11d5fe5c1dd61d53759
+                        torrent: "{{ resolved_url }}"
+                        download_path: "{{ target_dir }}"
+                    - action: telegram_bot.answer_callback_query
+                      data:
+                        callback_query_id: "{{ trigger.event.data.id }}"
+                        message: "✅ Закачка запущена в Transmission!"
+                    - action: telegram_bot.edit_message
+                      data:
+                        chat_id: "{{ trigger.event.data.chat_id }}"
+                        message_id: "{{ trigger.event.data.message.message_id }}"
+                        parse_mode: html
+                        message: "✅ Запущено в <b>Transmission</b> (<code>{{ target_dir }}</code>)"
+                - delay:
+                    seconds: 2
+                - action: shell_command.cleanup_torrent_file
+
+    - alias: "MD Telegram: Очистка брошенных .torrent файлов"
+      id: b6e3a702-7baa-467b-bb37-618f3435bd05
+      triggers:
+        - trigger: numeric_state
+          entity_id: sensor.config_www_torrent
+          attribute: number_of_files
+          above: 0
+          for:
+            minutes: 3
+        - trigger: homeassistant
+          event: start
+      conditions:
+        - condition: numeric_state
+          entity_id: sensor.config_www_torrent
+          attribute: number_of_files
+          above: 0
+      actions:
+        - action: shell_command.cleanup_torrent_file

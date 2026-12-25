@@ -159,6 +159,7 @@
 - alias: "HASS: ERRORs in Automations [notify to group system]"
   id: 67d49afb-cac6-45e2-99b0-0ad5904d84b2
   mode: queued
+  max: 100
   triggers:
     - trigger: event
       event_type: system_log_event
@@ -167,9 +168,10 @@
   conditions:
     - condition: template
       value_template: >-
+        {% set msg = trigger.event.data.message | join(' ') %}
         {{ 
-          trigger.event.data.message | regex_search('Error while executing automation') or
-          trigger.event.data.message | regex_search('Error executing script')
+          ('Error while executing automation' in msg or 'Error executing script' in msg)
+          and 'Flood control exceeded' not in msg
         }}
   actions:
     - action: telegram_bot.send_message
@@ -179,6 +181,8 @@
         message: |
           <i>INFO:</i> Ошибка выполнения автоматизации: 
           {{ trigger.event.data.message }}.
+    - delay:
+        milliseconds: 3500
 
 - alias: "HASS: Critical Error [notify to group system]"
   id: d70721b8-e0f2-415a-b917-331781a463ee
@@ -327,7 +331,7 @@
 - alias: "Device Needs Attention [notify to group system]"
   id: 89bb378c-13b5-4051-bd08-3f226dbc8834
   mode: queued
-  max: 30
+  max: 250
   triggers:
     - trigger: event
       event_type: state_changed
@@ -337,7 +341,15 @@
         {{ states('input_boolean.ha_shutdown') == 'off' }}
     - condition: template
       value_template: >-
-        {{ states('sensor.ha_uptime') > '1' }}
+        {{ (states('sensor.ha_uptime') | float(0)) > 1 }}
+    - condition: template
+      value_template: >-
+        {{ 
+          trigger.event.data.new_state is not none and
+          trigger.event.data.old_state is not none and
+          trigger.event.data.new_state.state in ['unknown', 'unavailable'] and
+          trigger.event.data.new_state.state != trigger.event.data.old_state.state
+        }}
     - condition: template
       value_template: >-
         {{ not trigger.event.data.entity_id | regex_search
@@ -394,12 +406,6 @@
           '.*\.rch_.*'
           )
         }}
-    - condition: template
-      value_template: >-
-        {{ trigger.event.data.new_state.state != trigger.event.data.old_state.state }}
-    - condition: template
-      value_template: >-
-        {{ trigger.event.data.new_state.state in ['unknown', 'unavailable'] }}
   actions:
     - condition: template
       value_template: "{{ states('input_boolean.ha_shutdown') == 'off' }}"
@@ -410,6 +416,8 @@
         disable_notification: true
         message: |
           <i>INFO</i>: Объект {{ trigger.event.data.entity_id }} сменил статус на {{ trigger.event.data.new_state.state }}.
+    - delay:
+        milliseconds: 3500
 
 - alias: "Low Battery Alert [notify to group system]"
   id: 6d87e0a2-8a6b-4b20-bd28-900af1620584

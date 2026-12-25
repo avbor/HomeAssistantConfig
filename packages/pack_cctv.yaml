@@ -46,14 +46,56 @@ cctv_pack:
   # Scripts
   script:
 
+    # homecoming_greeting:
+    #   fields:
+    #     pers_name:
+    #       description: "Person Name"
+    #       example: "Alexander"
+    #     match_filename:
+    #       description: "Match Filename"
+    #       example: "326a677d-cdeb-46b6-bd34-0e8293a1c121.jpg"
+    #   sequence:
+    #     - parallel:
+    #         - action: media_player.play_media
+    #           target:
+    #             entity_id: media_player.yandex_station_lite_prikhozhaya
+    #           data:
+    #             media_content_id: >-
+    #               {% set time = now().hour -%}
+    #               {% if time >= 21 or time < 9 -%}
+    #                 <speaker is_whisper="true">Добро пожаловать, {{ pers_name }}!
+    #               {% else -%}
+    #                 Добро пожаловать, {{ pers_name }}!
+    #               {% endif -%}
+    #             media_content_type: text
+    #             extra:
+    #               volume_level: >-
+    #                 {% set time = now().hour -%}
+    #                 {% if time >= 21 or time < 9 -%}
+    #                   0.5
+    #                 {% else -%}
+    #                   0.7
+    #                 {% endif -%}
+    #         - action: telegram_bot.send_photo
+    #           data:
+    #             chat_id: !secret tlg_group_flat_1
+    #             url: >-
+    #               http://srv01.home.intra:3000/api/storage/matches/{{ match_filename }}?box=true
+
     homecoming_greeting:
       fields:
         pers_name:
           description: "Person Name"
-          example: "Alexander"
-        match_filename:
-          description: "Match Filename"
-          example: "326a677d-cdeb-46b6-bd34-0e8293a1c121.jpg"
+          example: "Александр"
+        event_id:
+          description: "Frigate Event ID"
+          example: "1734946800.123456-abcdef"
+        recognized_face:
+          description: "Recognized Face Label"
+          example: "alexander_b"
+        face_score:
+          description: "Face score"
+          example: "98%"
       sequence:
         - parallel:
             - action: media_player.play_media
@@ -63,24 +105,26 @@ cctv_pack:
                 media_content_id: >-
                   {% set time = now().hour -%}
                   {% if time >= 21 or time < 9 -%}
-                    <speaker is_whisper="true">Добро пожаловать, {{ pers_name }}!
+                  <speaker is_whisper="true">Добро пожаловать, {{ pers_name }}!
                   {% else -%}
-                    Добро пожаловать, {{ pers_name }}!
+                  Добро пожаловать, {{ pers_name }}!
                   {% endif -%}
                 media_content_type: text
                 extra:
                   volume_level: >-
                     {% set time = now().hour -%}
                     {% if time >= 21 or time < 9 -%}
-                      0.5
+                    0.5
                     {% else -%}
-                      0.7
+                    0.7
                     {% endif -%}
             - action: telegram_bot.send_photo
               data:
                 chat_id: !secret tlg_group_flat_1
+                parse_mode: html
+                caption: "{{ recognized_face }} ({{ face_score }}%)"
                 url: >-
-                  http://srv01.home.intra:3000/api/storage/matches/{{ match_filename }}?box=true
+                  http://172.16.16.253:5000/api/events/{{ event_id }}/snapshot.jpg?crop=1&bbox=0
 
   # Automations
   automation:
@@ -333,40 +377,88 @@ cctv_pack:
                     {{base_url}}/api/frigate/notifications/{{id}}/{{camera}}/clip.mp4
             until: "{{ wait.trigger.payload_json['type'] == 'end' }}"
 
+    # - alias: Homecoming Greeting
+    #   id: 8431232f-319a-4184-94e9-bc070403eec4
+    #   mode: queued
+    #   max: 5
+    #   triggers:
+    #     - trigger: state
+    #       entity_id: sensor.frigate_alexander_b_last_camera
+    #       to: "Dafangcam 02"
+    #       id: "alex"
+    #     - trigger: state
+    #       entity_id: sensor.frigate_irina_b_last_camera
+    #       to: "dafangcam_02"
+    #       id: "irina"
+    #   conditions:
+    #     - condition: template
+    #       value_template: >-
+    #         {{ (as_timestamp(now()) - as_timestamp(as_local(states['binary_sensor.0x158d00031c790f_contact'].last_changed))) < 90 }}
+    #   actions:
+    #     - choose:
+    #         - conditions:
+    #             - "{{ trigger.id == 'alex' }}"
+    #             - "{{ is_state('person.alexander', 'home') }}"
+    #             - "{{ (as_timestamp(now()) - as_timestamp(as_local(states.person.alexander.last_changed))) < 600 }}"
+    #           sequence:
+    #             - action: script.homecoming_greeting
+    #               data:
+    #                 pers_name: "Александр"
+    #                 match_filename: "{{ trigger.to_state.attributes.match.filename }}"
+    #         - conditions:
+    #             - "{{ trigger.id == 'irina' }}"
+    #             - "{{ is_state('person.irina', 'home') }}"
+    #             - "{{ (as_timestamp(now()) - as_timestamp(as_local(states.person.irina.last_changed))) < 600 }}"
+    #           sequence:
+    #             - action: script.homecoming_greeting
+    #               data:
+    #                 pers_name: "Ирина"
+    #                 match_filename: "{{ trigger.to_state.attributes.match.filename }}"
+
     - alias: Homecoming Greeting
       id: 8431232f-319a-4184-94e9-bc070403eec4
       mode: queued
       max: 5
       triggers:
-        - trigger: state
-          entity_id: sensor.double_take_alexander_b
-          to: "dafangcam_02"
-          id: "alex"
-        - trigger: state
-          entity_id: sensor.double_take_irina_b
-          to: "dafangcam_02"
-          id: "irina"
+        - trigger: mqtt
+          topic: frigate_srv01/events
+          payload: "dafangcam_02"
+          value_template: "{{ value_json['after']['camera'] }}"
+      variables:
+        after: "{{ trigger.payload_json['after'] }}"
+        before: "{{ trigger.payload_json['before'] }}"
+        event_id: "{{ after['id'] }}"
+        recognized_face: >-
+          {{ after['sub_label'][0] if after['sub_label'] is iterable and after['sub_label'] is not string else after['sub_label'] }}
+        prev_face: >-
+          {{ before['sub_label'][0] if before['sub_label'] is iterable and before['sub_label'] is not string else before['sub_label'] }}
+        face_score: >-
+          {{ (after['sub_label'][1] * 100) | round(0) | int if after['sub_label'] is iterable and after['sub_label'] is not string and after['sub_label'] | length > 1 else 0 }}
       conditions:
-        - condition: template
-          value_template: >-
-            {{ (as_timestamp(now()) - as_timestamp(as_local(states['binary_sensor.0x158d00031c790f_contact'].last_changed))) < 90 }}
+        - "{{ recognized_face in ['alexander_b', 'irina_b'] }}"
+        - "{{ recognized_face != prev_face }}"
+        - "{{ (as_timestamp(now()) - as_timestamp(as_local(states['binary_sensor.0x158d00031c790f_contact'].last_changed))) < 90 }}"
       actions:
         - choose:
             - conditions:
-                - "{{ trigger.id == 'alex' }}"
+                - "{{ recognized_face == 'alexander_b' }}"
                 - "{{ is_state('person.alexander', 'home') }}"
                 - "{{ (as_timestamp(now()) - as_timestamp(as_local(states.person.alexander.last_changed))) < 600 }}"
               sequence:
                 - action: script.homecoming_greeting
                   data:
                     pers_name: "Александр"
-                    match_filename: "{{ trigger.to_state.attributes.match.filename }}"
+                    event_id: "{{ event_id }}"
+                    recognized_face: "{{ recognized_face }}"
+                    face_score: "{{ face_score }}"
             - conditions:
-                - "{{ trigger.id == 'irina' }}"
+                - "{{ recognized_face == 'irina_b' }}"
                 - "{{ is_state('person.irina', 'home') }}"
                 - "{{ (as_timestamp(now()) - as_timestamp(as_local(states.person.irina.last_changed))) < 600 }}"
               sequence:
                 - action: script.homecoming_greeting
                   data:
                     pers_name: "Ирина"
-                    match_filename: "{{ trigger.to_state.attributes.match.filename }}"
+                    event_id: "{{ event_id }}"
+                    recognized_face: "{{ recognized_face }}"
+                    face_score: "{{ face_score }}"

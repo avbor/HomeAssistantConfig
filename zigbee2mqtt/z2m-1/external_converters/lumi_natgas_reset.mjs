@@ -10,7 +10,8 @@ const lumiGasDensityWithReset = {
     ...lumi.fromZigbee.lumi_gas_density,
     convert: (model, msg, publish, options, meta) => {
         const result = lumi.fromZigbee.lumi_gas_density.convert(model, msg, publish, options, meta);
-        if (result && result.gas_density === 0) {
+        const threshold = typeof options?.gas_reset_threshold === 'number' ? options.gas_reset_threshold : 0;
+        if (result && typeof result.gas_density === 'number' && result.gas_density <= threshold) {
             result.gas = false;
         }
         return result;
@@ -47,6 +48,12 @@ export default {
         e.numeric('gas_density', ea.STATE),
         e.enum('selftest', ea.SET, ['']),
         e.enum('reset_gas', ea.SET, ['reset']).withDescription('Сбросить статус тревоги газа в false'),
+    ],
+    options: [
+        e.numeric('gas_reset_threshold', ea.SET)
+            .withValueMin(0)
+            .withValueMax(100)
+            .withDescription('Порог gas_density, при достижении или ниже которого статус тревоги (gas) сбрасывается в false (по умолчанию: 0)'),
     ],
     extend: [
         lumi.modernExtend.addManuSpecificLumiCluster(),
