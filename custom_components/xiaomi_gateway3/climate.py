@@ -39,6 +39,18 @@ ONOFF = (
     else 0
 )
 
+NATIVE_TEMPERATURE = (MAJOR_VERSION, MINOR_VERSION) >= (2026, 11)
+CURRENT_TEMPERATURE_ATTR = (
+    "_attr_native_current_temperature"
+    if NATIVE_TEMPERATURE
+    else "_attr_current_temperature"
+)
+TARGET_TEMPERATURE_ATTR = (
+    "_attr_native_target_temperature"
+    if NATIVE_TEMPERATURE
+    else "_attr_target_temperature"
+)
+
 
 class XAqaraS2(XEntity, ClimateEntity):
     _attr_fan_mode = None
@@ -49,9 +61,13 @@ class XAqaraS2(XEntity, ClimateEntity):
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.FAN_MODE | ONOFF
     )
-    _attr_target_temperature = 0
+    if NATIVE_TEMPERATURE:
+        _attr_native_target_temperature = 0
+        _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    else:
+        _attr_target_temperature = 0
+        _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = 1
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
     # support only KTWKQ03ES for now
     _attr_max_temp = 30
     _attr_min_temp = 17
@@ -60,27 +76,29 @@ class XAqaraS2(XEntity, ClimateEntity):
     _mode = None
 
     def on_init(self):
-        self.listen_attrs |= {"power", "current_temp", "hvac_mode", "target_temp"}
+        self.listen_attrs |= {
+            "power", "current_temp", "hvac_mode", "target_temp", "fan_mode"
+        }
 
     def set_state(self, data: dict):
         if "power" in data:
             self._enabled = data["power"]
         if "current_temp" in data:
-            self._attr_current_temperature = data["current_temp"]
+            setattr(self, CURRENT_TEMPERATURE_ATTR, data["current_temp"])
         if "fan_mode" in data:
             self._attr_fan_mode = data["fan_mode"]
         if "hvac_mode" in data:
             self._attr_hvac_mode = data["hvac_mode"]
             self._mode = data["hvac_mode"]
-            # better support HomeKit
-            # https://github.com/AlexxIT/XiaomiGateway3/issues/707#issuecomment-1099109552
-            self._attr_hvac_action = ACTIONS.get(self._attr_hvac_mode)
         if "target_temp" in data:
             # fix scenes with turned off climate
             # https://github.com/AlexxIT/XiaomiGateway3/issues/101#issuecomment-757781988
-            self._attr_target_temperature = data["target_temp"]
+            setattr(self, TARGET_TEMPERATURE_ATTR, data["target_temp"])
 
         self._attr_hvac_mode = self._mode if self._enabled else HVACMode.OFF
+        # better support HomeKit
+        # https://github.com/AlexxIT/XiaomiGateway3/issues/707#issuecomment-1099109552
+        self._attr_hvac_action = ACTIONS.get(self._attr_hvac_mode)
 
     async def async_set_temperature(self, temperature: int, **kwargs) -> None:
         if temperature:
@@ -97,7 +115,10 @@ class XAqaraE1(XEntity, ClimateEntity):
     _attr_hvac_mode = None
     _attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT, HVACMode.AUTO]
     _attr_supported_features = ClimateEntityFeature.TARGET_TEMPERATURE | ONOFF
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    if NATIVE_TEMPERATURE:
+        _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    else:
+        _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_max_temp = 30
     _attr_min_temp = 5
     _attr_target_temperature_step = 0.5
@@ -114,9 +135,9 @@ class XAqaraE1(XEntity, ClimateEntity):
         if "mode" in data:
             self._mode = data["mode"]
         if "current_temp" in data:
-            self._attr_current_temperature = data["current_temp"]
+            setattr(self, CURRENT_TEMPERATURE_ATTR, data["current_temp"])
         if "target_temp" in data:
-            self._attr_target_temperature = data["target_temp"]
+            setattr(self, TARGET_TEMPERATURE_ATTR, data["target_temp"])
 
         if self._enabled is None or self._mode is None:
             return
@@ -152,7 +173,10 @@ class XScdvbHAVC(XEntity, ClimateEntity):
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.FAN_MODE | ONOFF
     )
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    if NATIVE_TEMPERATURE:
+        _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    else:
+        _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_max_temp = 32
     _attr_min_temp = 16
     _attr_target_temperature_step = 1
@@ -171,9 +195,9 @@ class XScdvbHAVC(XEntity, ClimateEntity):
         if "fan_mode" in data:
             self._attr_fan_mode = data["fan_mode"]
         if "current_temp" in data:
-            self._attr_current_temperature = data["current_temp"]
+            setattr(self, CURRENT_TEMPERATURE_ATTR, data["current_temp"])
         if "target_temp" in data:
-            self._attr_target_temperature = data["target_temp"]
+            setattr(self, TARGET_TEMPERATURE_ATTR, data["target_temp"])
 
         if self._enabled is None or self._mode is None:
             return

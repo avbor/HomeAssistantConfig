@@ -25,8 +25,9 @@ try:
 
     # noinspection PyUnresolvedReferences
     from xiaomi_gateway3 import DEVICES  # loading external converters
-except ModuleNotFoundError:
-    pass
+except ModuleNotFoundError as e:
+    if e.name != "xiaomi_gateway3":
+        _LOGGER.exception("Can't load external converters")
 except Exception as e:
     _LOGGER.error("Can't load external converters", exc_info=e)
 finally:
@@ -177,8 +178,8 @@ class XDevice:
             s += f": {self.model}"
         return s
 
-    @cached_property
-    def firmware(self) -> str | None:
+    @property
+    def firmware(self) -> str | int | None:
         return self.extra.get("fw_ver") or self.extra.get("cloud_fw")
 
     def as_dict(self, ts: float = None) -> dict[str, int | str | bool]:
@@ -215,7 +216,7 @@ class XDevice:
 
     def dispatch(self, data: dict):
         """Notify all listeners with new data."""
-        for handler in self.listeners:
+        for handler in self.listeners[:]:
             handler(data)
 
     def remove_listener(self, handler: Callable):
@@ -391,8 +392,7 @@ class XDevice:
                     conv.decode(self, payload, None)
             # process event arguments properties
             for item in value["arguments"]:
-                item.setdefault("siid", mi)
-                self.decode_miot(payload, item)
+                self.decode_miot(payload, {"siid": mi, **item})
 
     def decode_mibeacon(self, payload: dict, value: dict):
         for conv in self.converters:

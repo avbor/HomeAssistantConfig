@@ -35,7 +35,7 @@ class ShellBase:
             raw = await self.exec(command, as_bytes=True, timeout=60)
             # b"cat: can't open ..."
             return base64.b64decode(raw) if as_base64 else raw
-        except:
+        except Exception:
             return None
 
     async def write_file(self, filename: str, data: bytes):
@@ -72,4 +72,5 @@ class ShellBase:
         timeout = aiohttp.ClientTimeout(total=60)
         async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.get(url_or_path) as resp:
+                resp.raise_for_status()
                 return await resp.read()

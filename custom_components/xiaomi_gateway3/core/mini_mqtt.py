@@ -69,8 +69,9 @@ class RawMessage:
         self.raw += value.to_bytes(length, "big")
 
     def write_str(self, value: str):
-        self.write_int(len(value), 2)
-        self.raw += value.encode()
+        data = value.encode()
+        self.write_int(len(data), 2)
+        self.raw += data
 
     def write_len(self):
         buf = b""
@@ -175,29 +176,33 @@ class MiniMQTT:
         return raw[3] == 0
 
     async def connect(self, host: str) -> bool:
+        resp = False
         try:
             resp = await asyncio.wait_for(self._connect(host), self.timeout)
             if resp and self.pub_buffer:
                 _ = asyncio.create_task(self.empty_buffer())
             return resp
-        except:
+        except Exception:
             return False
+        finally:
+            if not resp:
+                await self.close()
 
     async def disconnect(self):
         msg = RawMessage.disconnect()
         try:
             self.writer.write(msg)
             await asyncio.wait_for(self.writer.drain(), self.timeout)
-        except:
+        except Exception:
             _LOGGER.debug("Can't disconnect")
 
     async def subscribe(self, topic: str):
-        self.msg_id += 1
+        self.msg_id = self.msg_id % 65535 + 1
         msg = RawMessage.subscribe(self.msg_id, topic)
         try:
             self.writer.write(msg)
             await asyncio.wait_for(self.writer.drain(), self.timeout)
-        except:
+        except Exception:
             _LOGGER.debug(f"Can't subscribe to {topic}")
 
     async def publish(self, topic: str, payload: bytes | dict | str, retain=False):
@@ -214,7 +219,7 @@ class MiniMQTT:
         try:
             self.writer.write(msg)
             await asyncio.wait_for(self.writer.drain(), self.timeout)
-        except:
+        except Exception:
             _LOGGER.debug(f"Can't publish {payload} to {topic}")
 
     async def read(self) -> Optional[MQTTMessage]:
@@ -256,7 +261,7 @@ class MiniMQTT:
         try:
             self.writer.close()
             await asyncio.wait_for(self.writer.wait_closed(), self.timeout)
-        except:
+        except Exception:
             _LOGGER.debug("Can't close connection")
 
     async def empty_buffer(self):

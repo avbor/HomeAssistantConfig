@@ -183,7 +183,7 @@ class ZColorHSConv(ZConverter):
     attr_id2 = Color.AttributeDefs.current_saturation.id
 
     def decode(self, device: "XDevice", payload: dict, data: dict):
-        if self.attr_id1 in data and self.attr_id2 in data:
+        if data.get(self.attr_id1) is not None and data.get(self.attr_id2) is not None:
             hue = conv(data[self.attr_id1], 0, 254, 0, 360)
             sat = conv(data[self.attr_id2], 0, 254, 0, 100)
             payload[self.attr] = (hue, sat)
@@ -363,8 +363,9 @@ class ZTuyaPlugModeConv(ZMapConv):
 class ZTuyaButtonConfig(ZConverter):
     def config(self, device: "XDevice", payload: dict):
         # some stupid but necessary magic from zigbee2mqtt
+        cmd = []
         for attr_id in (0x00, 0x01, 0x04, 0x05, 0x07, 0xFFFE):
-            cmd = zcl_read(device.nwk, self.ep or 1, cluster_id=6, attr_id=attr_id)
+            cmd += zcl_read(device.nwk, self.ep or 1, cluster_id=6, attr_id=attr_id)
         cmd += zcl_read(device.nwk, self.ep or 1, cluster_id=0xE001, attr_id=0xD011)
         payload.setdefault("commands", []).extend(cmd)
 
@@ -619,6 +620,30 @@ class ZHueDimmerLevelConv(ZConverter):
                 payload[self.attr] = "button_2_single"
             elif value["value"]["step_mode"] == 1:
                 payload[self.attr] = "button_3_single"
+
+    def encode_read(self, device: "XDevice", payload: dict):
+        pass
+
+
+class ZIkeaShortcutOnConv(ZConverter):
+    cluster_id = OnOff.cluster_id
+    command_id = OnOff.ServerCommandDefs.on.id
+
+    def decode(self, device: "XDevice", payload: dict, value: dict):
+        if value.get("cluster_command_id") == self.command_id:
+            payload[self.attr] = BUTTON_SINGLE
+
+    def encode_read(self, device: "XDevice", payload: dict):
+        pass
+
+
+class ZIkeaShortcutLevelConv(ZConverter):
+    cluster_id = LevelControl.cluster_id
+    command_id = LevelControl.ServerCommandDefs.move_with_on_off.id
+
+    def decode(self, device: "XDevice", payload: dict, value: dict):
+        if value.get("cluster_command_id") == self.command_id:
+            payload[self.attr] = BUTTON_HOLD
 
     def encode_read(self, device: "XDevice", payload: dict):
         pass

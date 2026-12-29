@@ -217,7 +217,8 @@ class AsyncSocket(DatagramProtocol):
 
     def datagram_received(self, data: bytes, addr):
         # _LOGGER.debug(f"datagram_received {data}")
-        self.response.set_result(data)
+        if not self.response.done():
+            self.response.set_result(data)
 
     def settimeout(self, value: int):
         self.timeout = value
@@ -292,6 +293,8 @@ class AsyncMiIO(BasemiIO, BaseProtocol):
                     offline = True
                     continue
 
+                offline = False
+
                 # pack each time for new message id
                 msg_id = random.randint(100000000, 999999999)
                 raw_send = self._pack_raw(msg_id, method, params)
@@ -309,6 +312,7 @@ class AsyncMiIO(BasemiIO, BaseProtocol):
                 # check if we received response for our cmd
                 if data["id"] != msg_id:
                     _LOGGER.debug(f"{self.addr[0]} | wrong answer ID")
+                    self.delta_ts = None
                     continue
 
                 return data

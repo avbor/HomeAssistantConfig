@@ -41,7 +41,7 @@ async def store_devices(hass: HomeAssistant):
         XDevice.restore = data
 
     async def dump_state(*args):
-        if not XDevice.restore:
+        if not XGateway.devices and not XDevice.restore:
             return
 
         # update last_decode_ts for all devices in the store
@@ -81,9 +81,23 @@ async def setup_cloud(hass: HomeAssistant, config_entry: ConfigEntry):
     cloud = MiCloud(async_create_clientsession(hass), data["servers"])
 
     if token := data.get("token"):
-        await cloud.login_token(token)
+        res = await cloud.login_token(token)
     else:
-        await cloud.login_password(data["username"], data["password"])
+        res = await cloud.login_password(data["username"], data["password"])
+
+    if not cloud.ok:
+        # Without this the entry only shows "Failed to set up", with nothing in the log
+        if e := res.get("exception"):
+            reason = repr(e)
+        elif res.get("captcha"):
+            reason = "captcha required"
+        elif res.get("verify"):
+            reason = "verification required"
+        else:
+            reason = "unknown error"
+        _LOGGER.warning(
+            "Xiaomi cloud login failed for %s: %s", data["username"], reason
+        )
 
     if cloud.ok:
         cloud.devices = await cloud.get_devices()  # load devices from cloud
@@ -188,11 +202,14 @@ async def show_device_info(
         msg += f" [miot-spec.com](https://home.miot-spec.com/s/{model})"
 
         # 5. link to miot-spec.org
-        spec = await get_miot_spec(hass)
-        for i in spec["instances"]:
-            if i["model"] == model:
-                msg += f" [miot-spec.org](https://miot-spec.org/miot-spec-v2/instance?type={i['type']})"
-                break
+        try:
+            spec = await get_miot_spec(hass)
+            for i in spec["instances"]:
+                if i["model"] == model:
+                    msg += f" [miot-spec.org](https://miot-spec.org/miot-spec-v2/instance?type={i['type']})"
+                    break
+        except Exception:
+            _LOGGER.debug("Can't load MiOT spec", exc_info=True)
 
     persistent_notification.async_create(hass, msg, title, notification_id)
 
@@ -270,7 +287,7 @@ def migrate_devices_store():
             # we can restore only zigbee uid to xiaomi did (not cloud did)
             if k.startswith("0x"):
                 did = "lumi." + k.lstrip("0x")
-                store_device = XDevice.restore.get(did, {})
+                store_device = XDevice.restore.setdefault(did, {})
                 store_device.setdefault("last_report_ts", v["decode_ts"])
 
             XDevice.restore.pop(k)
@@ -283,7 +300,7 @@ def migrate_uid(uid: str) -> str:
     if uid.startswith("0x"):
         # ZIGBEE format should be "0x" + 16 hex lowercase
         if len(uid) < 18:
-            return f"0x{uid[2:]:>016s}"
+            return "0x" + uid[2:].zfill(16)
     elif len(uid) == 12:
         # GATEWAY, BLE, MESH format should be 12 hex lowercase
         if uid.isupper():
@@ -318,5 +335,5 @@ def remove_device(hass: HomeAssistant, device: XDevice):
     if device_entry := registry.async_get_device({(DOMAIN, device.uid)}):
         registry.async_remove_device(device_entry.id)
 
-    for gw in device.gateways:
+    for gw in device.gateways[:]:
         gw.remove_device(device)

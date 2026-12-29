@@ -49,9 +49,8 @@ class OpenMiioGateway(XGateway):
         self.miio_ack[cid] = fut
 
         payload = {"id": cid, "method": method, "params": params}
-        await self.mqtt.publish("miio/command", payload)
-
         try:
+            await self.mqtt.publish("miio/command", payload)
             await asyncio.wait_for(self.miio_ack[cid], timeout)
         except asyncio.TimeoutError:
             return None
@@ -66,7 +65,7 @@ class OpenMiioGateway(XGateway):
             self.device.dispatch({GATEWAY: msg.json})
 
         elif msg.topic == "miio/command_ack":
-            if ack := self.miio_ack.get(msg.json["id"]):
+            if (ack := self.miio_ack.get(msg.json["id"])) and not ack.done():
                 ack.set_result(msg.json)
 
         elif msg.topic == "miio/report":

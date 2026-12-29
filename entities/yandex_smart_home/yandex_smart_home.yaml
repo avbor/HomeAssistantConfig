@@ -63,6 +63,17 @@ filter:
     # Дача
     - sensor.rch_a4c138d358e9_temperature # Дача (Гостииная) - Температура
     - sensor.rch_country_house_avg_temp_kids_rooms # Дача (Дети) - Температура
+    - light.rch_dacha_dvor
+    - light.rch_dacha_gostinaia
+    - light.rch_dacha_gostinaia_bra
+    - light.rch_dacha_kabinet
+    - light.rch_dacha_koridor_1_etazh
+    - light.rch_dacha_kukhnia
+    - light.rch_dacha_parkovka
+    - light.rch_dacha_prikhozhaia
+    - light.rch_dacha_tualet_1_etazh
+    - light.rch_dacha_tualet_2_etazh
+    - light.rch_spalnia_lampa_na_stole_v_spalne_na_dache
     # Keenetic
     - switch.keenetic_vpn_xbox_01
     - switch.keenetic_vpn_mi8
@@ -323,3 +334,37 @@ entity_config:
           min: 30
           max: 80
           precision: 5
+
+  light.rch_dacha_dvor:
+    name: Свет во дворе
+    room: Двор
+  light.rch_dacha_gostinaia:
+    name: Споты на даче
+    room: Гостиная
+  light.rch_dacha_gostinaia_bra:
+    name: Бра на даче
+    room: Гостиная
+  light.rch_dacha_kabinet:
+    name: Люстра на даче
+    room: Кабинет
+  light.rch_dacha_koridor_1_etazh:
+    name: Споты на даче
+    room: Коридор 1 этаж
+  light.rch_dacha_kukhnia:
+    name: Споты на даче
+    room: Кухня
+  light.rch_dacha_parkovka:
+    name: Свет на парковке
+    room: Парковка
+  light.rch_dacha_prikhozhaia:
+    name: Люстра на даче
+    room: Прихожая
+  light.rch_dacha_tualet_1_etazh:
+    name: Споты на даче
+    room: Туалет 1 этаж
+  light.rch_dacha_tualet_2_etazh:
+    name: Споты на даче
+    room: Туалет 2 этаж
+  light.rch_spalnia_lampa_na_stole_v_spalne_na_dache:
+    name: Лампа на столе в спальне на даче
+    room: Спальня

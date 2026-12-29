@@ -10,14 +10,18 @@ cards:
       - type: markdown
         content: >
           <center>Веранда</center>
+      - type: sensor
+        entity: sensor.0x00158d000802df80_pressure
+        name: Давление
+        graph: line
       - type: horizontal-stack
         cards:
           - type: sensor
-            entity: sensor.th_dacha_veranda_temperature
+            entity: sensor.0x00158d000802df80_temperature
             name: Температура
             graph: line
           - type: sensor
-            entity:  sensor.th_dacha_veranda_humidity
+            entity: sensor.0x00158d000802df80_humidity
             name: Влажность
             graph: line
 

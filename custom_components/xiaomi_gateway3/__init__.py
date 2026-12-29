@@ -100,7 +100,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if entry.data:
-        return True  # skip unload for cloud config entry
+        hass.data[DOMAIN].pop(entry.entry_id, None)
+        return True
 
     # remove all stats entities if disable stats
     hass_utils.remove_stats_entities(hass, entry)
@@ -108,9 +109,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # important to remove entities before stop gateway
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
-    gw: MultiGateway = hass.data[DOMAIN][entry.entry_id]
-    await gw.stop()
-    gw.remove_all_devices()
+    if ok:
+        gw: MultiGateway = hass.data[DOMAIN].pop(entry.entry_id)
+        await gw.stop()
+        gw.remove_all_devices()
+
+        for platform in PLATFORMS:
+            XEntity.ADD.pop(entry.entry_id + platform, None)
 
     return ok
 

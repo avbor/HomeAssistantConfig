@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import re
 
 from .base import ShellBase
@@ -74,9 +75,9 @@ class ShellMGW(ShellBase):
 
     async def download_openmiio(self):
         """Kill previous binary, download new one, upload it to gw and set exec flag"""
-        await self.exec("killall openmiio_agent")
-
         raw = await self.download(OPENMIIO_URL_MIPS)
+        assert hashlib.md5(raw).hexdigest() == OPENMIIO_MD5_MIPS
+        await self.exec("killall openmiio_agent")
         await self.write_file("/data/openmiio_agent", raw)
 
         await self.exec("chmod +x /data/openmiio_agent")
